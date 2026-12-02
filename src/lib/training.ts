@@ -213,19 +213,54 @@ export interface DayStatus {
   state: 'done' | 'partial' | 'skipped' | 'planned' | 'missed' | 'rest' | 'active'
 }
 
+/** Trạng thái 1 ngày: kế hoạch + buổi đã ghi. */
+export function dayStatus(plan: Plan, sessions: Session[], date: string, today: string): DayStatus {
+  const day = planDayFor(plan, date)
+  const ss = sessions.filter((s) => s.date === date)
+  let state: DayStatus['state']
+  if (ss.some((s) => s.status === 'active')) state = 'active'
+  else if (ss.some((s) => s.status === 'done')) state = 'done'
+  else if (ss.some((s) => s.status === 'partial')) state = 'partial'
+  else if (ss.some((s) => s.status === 'skipped')) state = 'skipped'
+  else if (!day || day.type === 'rest') state = 'rest'
+  else state = date < today ? 'missed' : 'planned'
+  return { date, plan: day, sessions: ss, state }
+}
+
 export function weekDays(plan: Plan, sessions: Session[], monday: string, today: string): DayStatus[] {
-  return Array.from({ length: 7 }, (_, i) => {
-    const date = addDays(monday, i)
-    const day = planDayFor(plan, date)
-    const ss = sessions.filter((s) => s.date === date)
-    let state: DayStatus['state']
-    if (ss.some((s) => s.status === 'active')) state = 'active'
-    else if (ss.some((s) => s.status === 'done')) state = 'done'
-    else if (ss.some((s) => s.status === 'partial')) state = 'partial'
-    else if (ss.some((s) => s.status === 'skipped')) state = 'skipped'
-    else if (!day || day.type === 'rest') state = 'rest'
-    else state = date < today ? 'missed' : 'planned'
-    return { date, plan: day, sessions: ss, state }
+  return Array.from({ length: 7 }, (_, i) => dayStatus(plan, sessions, addDays(monday, i), today))
+}
+
+/** Độ "nặng" từng nhóm cơ (0..1) cho hình người: cơ chính = số set, cơ phụ = nửa. */
+export function muscleLoad(list: { exerciseId: string; sets: number }[], find: (id: string) => Exercise | undefined): Partial<Record<Muscle, number>> {
+  const raw: Partial<Record<Muscle, number>> = {}
+  for (const { exerciseId, sets } of list) {
+    const ex = find(exerciseId)
+    if (!ex || sets <= 0) continue
+    for (const m of ex.primary) raw[m] = (raw[m] ?? 0) + sets
+    for (const m of ex.secondary) raw[m] = (raw[m] ?? 0) + sets * 0.5
+  }
+  const max = Math.max(0, ...Object.values(raw))
+  const out: Partial<Record<Muscle, number>> = {}
+  for (const [m, v] of Object.entries(raw) as [Muscle, number][]) out[m] = max ? v / max : 0
+  return out
+}
+
+/** Ước lượng thời gian buổi (phút). Tạ: mỗi set ~40s + thời gian nghỉ của bài. Chạy: theo kế hoạch. */
+export function estimateMinutes(plan: Plan, day: PlanDay, date: string, find: (id: string) => Exercise | undefined): number | undefined {
+  if (day.type === 'run' || day.type === 'sport') return day.run?.minutes
+  if (!day.items.length) return undefined
+  const sec = day.items.reduce((a, it) => a + targetSets(plan, it, date) * (40 + (find(it.exerciseId)?.rest ?? 90)), 0)
+  return Math.round(sec / 60 / 5) * 5
+}
+
+/** Phút chạy mỗi tuần, `weeks` tuần gần nhất (cũ → mới). */
+export function weeklyRunMinutes(sessions: Session[], today: string, weeks: number): number[] {
+  const mon = mondayOf(today)
+  return Array.from({ length: weeks }, (_, i) => {
+    const start = addDays(mon, -7 * (weeks - 1 - i))
+    const end = addDays(start, 6)
+    return sessions.filter((s) => s.type === 'run' && s.status !== 'skipped' && s.status !== 'active' && s.date >= start && s.date <= end).reduce((a, s) => a + (s.run?.minutes ?? 0), 0)
   })
 }
 

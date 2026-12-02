@@ -112,3 +112,13 @@ input[type='number'] {
 .sheet-up {
   animation: sheet-up 0.22s ease-out;
 }
+
+/* Thẻ lớn "hôm nay": nền có ánh màu nhấn ở góc */
+.hero {
+  background:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in oklab, var(--hero, var(--accent)) 30%, transparent), transparent 60%),
+    linear-gradient(165deg, color-mix(in oklab, var(--hero, var(--accent)) 10%, var(--card)), var(--card) 70%);
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

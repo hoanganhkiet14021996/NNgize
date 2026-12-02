@@ -1,9 +1,9 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, it, test } from 'vitest'
 import { findExercise } from '../data/exercises'
 import { samplePlan } from '../data/samplePlan'
 import type { Session } from '../types'
 import { mondayOf, parsePace } from './date'
-import { cycleWeek, deloadSets, e1rm, exerciseHistory, isDeload, lastPerformance, records, sessionPRs, suggest, weekDays, weekSummary } from './training'
+import { cycleWeek, deloadSets, e1rm, estimateMinutes, muscleLoad, exerciseHistory, isDeload, lastPerformance, records, sessionPRs, suggest, weekDays, weekSummary } from './training'
 
 const bench = findExercise('bench_press')!
 const pushup = findExercise('push_up')!
@@ -103,5 +103,19 @@ describe('chỉ số', () => {
     expect(parsePace('5:30')).toBe(330)
     expect(parsePace('6')).toBe(360)
     expect(parsePace('')).toBeUndefined()
+  })
+})
+
+describe('muscleLoad & estimateMinutes', () => {
+  const find = (id: string) => findExercise(id)
+  it('nhóm cơ chính nặng nhất = 1, cơ phụ nhỏ hơn', () => {
+    const m = muscleLoad([{ exerciseId: 'bench_press', sets: 3 }], find)
+    expect(m.chest).toBe(1)
+    expect(m.triceps).toBeLessThan(1)
+  })
+  it('ước lượng phút buổi tạ > 0', () => {
+    const plan = samplePlan('2026-11-30')
+    const day = plan.days.find((d) => d.type === 'strength')!
+    expect(estimateMinutes(plan, day, '2026-11-30', find)).toBeGreaterThan(10)
   })
 })
