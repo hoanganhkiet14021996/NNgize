@@ -5,32 +5,42 @@ import { Pause, Play } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { meshTints } from '../data/models'
+import { BODY_URL, meshTints } from '../data/models'
 import type { Exercise } from '../types'
 
 const TINT = { primary: '#c6f432', secondary: '#e6f7a8' }
 
+/** Người dùng chung (body.glb) + file bài (anim/<id>.glb: chuyển động + dụng cụ). */
 function Model({ url, ex, playing, speed }: { url: string; ex: Exercise; playing: boolean; speed: number }) {
   const group = useRef<THREE.Group>(null)
-  const { scene, animations } = useGLTF(url)
+  const body = useGLTF(BODY_URL)
+  const { scene: animScene, animations } = useGLTF(url)
   const root = useMemo(() => {
-    const c = cloneSkinned(scene) // clone giữ được xương cho mesh có skinning
+    const c = cloneSkinned(body.scene) // clone giữ được xương cho mesh có skinning
     const tints = meshTints(ex.primary, ex.secondary)
     c.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return
       o.castShadow = true
       o.frustumCulled = false // mesh skinning: khung bao không đổi theo tư thế → đừng cắt
       const mat = o.material as THREE.MeshStandardMaterial
-      const key = mat.name?.startsWith('mu_') ? mat.name : o.name.replace(/_[LR]$/, '')
-      const tint = tints.get(key)
+      const tint = tints.get(mat.name)
       if (tint) {
         const m = mat.clone()
         m.color.set(TINT[tint])
         o.material = m
       }
     })
+    // dụng cụ (tạ, ghế…) = các object gốc của file bài không có trong file người
+    for (const o of animScene.children) {
+      if (c.getObjectByName(o.name)) continue
+      const p = o.clone(true)
+      p.traverse((m) => {
+        if (m instanceof THREE.Mesh) m.castShadow = true
+      })
+      c.add(p)
+    }
     return c
-  }, [scene, ex])
+  }, [body.scene, animScene, ex])
   const { actions, names } = useAnimations(animations, group)
 
   useEffect(() => {

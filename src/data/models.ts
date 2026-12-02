@@ -1,39 +1,36 @@
-// Mô hình 3D bài tập (file .glb trong public/models, dựng bằng tools/blender/build.py).
+// Mô hình 3D bài tập. Một người dùng chung (public/models/body.glb) + mỗi bài một file nhỏ
+// chỉ có chuyển động + dụng cụ (public/models/anim/<id>.glb). Dựng bằng tools/blender/build_human.py.
 import type { Muscle } from '../types'
 
-/** id bài → tên file trong public/models */
-const MODELS: Record<string, string> = {
-  goblet_squat: 'goblet_squat.glb',
+/** Các bài đã có 3D (id trong exercises.ts = tên file trong public/models/anim) */
+const ANIMATED = new Set(['goblet_squat'])
+
+export const BODY_URL = `${import.meta.env.BASE_URL}models/body.glb`
+
+export function animUrl(exerciseId: string): string | undefined {
+  return ANIMATED.has(exerciseId) ? `${import.meta.env.BASE_URL}models/anim/${exerciseId}.glb` : undefined
 }
 
-export function modelUrl(exerciseId: string): string | undefined {
-  const f = MODELS[exerciseId]
-  return f ? `${import.meta.env.BASE_URL}models/${f}` : undefined
-}
-
-/**
- * Nhóm cơ → vùng trên mô hình. Người thật (build_human.py): tên VẬT LIỆU "mu_*".
- * Ma-nơ-canh cũ (build.py): tên MESH "m_*" (bỏ hậu tố _L/_R).
- */
+/** Nhóm cơ → tên vật liệu vùng cơ trên người (mu_*). */
 export const MUSCLE_MESH: Record<Muscle, string[]> = {
-  chest: ['mu_chest', 'm_chest'],
-  back: ['mu_back', 'm_chest'],
-  lats: ['mu_back', 'm_chest'],
-  shoulders: ['mu_shoulders', 'm_shoulder'],
-  rear_delts: ['mu_shoulders', 'm_shoulder'],
-  biceps: ['mu_biceps', 'm_upperarm'],
-  triceps: ['mu_triceps', 'm_upperarm'],
-  forearms: ['mu_forearms', 'm_forearm'],
-  quads: ['mu_quads', 'm_thigh'],
-  hamstrings: ['mu_hamstrings', 'm_thigh'],
-  glutes: ['mu_glutes', 'm_pelvis'],
-  adductors: ['mu_adductors', 'm_thigh'],
-  abductors: ['mu_glutes', 'm_pelvis'],
-  calves: ['mu_calves', 'm_shin'],
-  core: ['mu_abs', 'm_abs'],
+  chest: ['mu_chest'],
+  back: ['mu_back'],
+  lats: ['mu_back'],
+  shoulders: ['mu_shoulders'],
+  rear_delts: ['mu_shoulders'],
+  biceps: ['mu_biceps'],
+  triceps: ['mu_triceps'],
+  forearms: ['mu_forearms'],
+  quads: ['mu_quads'],
+  hamstrings: ['mu_hamstrings'],
+  glutes: ['mu_glutes'],
+  adductors: ['mu_adductors'],
+  abductors: ['mu_glutes'],
+  calves: ['mu_calves'],
+  core: ['mu_abs'],
 }
 
-/** Mesh nào tô màu gì: 'primary' thắng 'secondary'. */
+/** Vùng nào tô màu gì: 'primary' thắng 'secondary'. */
 export function meshTints(primary: Muscle[], secondary: Muscle[]): Map<string, 'primary' | 'secondary'> {
   const out = new Map<string, 'primary' | 'secondary'>()
   for (const m of secondary) for (const p of MUSCLE_MESH[m]) out.set(p, 'secondary')

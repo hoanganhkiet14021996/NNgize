@@ -408,16 +408,43 @@ def render(png, frames):
             bpy.ops.render.render(write_still=True)
 
 
+def export_selected(path, objs, animations):
+    """Chỉ xuất các object được chọn (bỏ sàn/camera/đèn dùng để render thử)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        o.select_set(True)
+    kw = dict(filepath=str(path), export_format='GLB', use_selection=True, export_animations=animations,
+              export_yup=True, export_apply=False, export_cameras=False, export_lights=False)
+    props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
+    if animations and 'export_animation_mode' in props:
+        kw['export_animation_mode'] = 'SCENE'
+    if 'export_skins' in props:
+        kw['export_skins'] = True
+    bpy.ops.export_scene.gltf(**kw)
+    print('EXPORTED', path, path.stat().st_size, 'bytes')
+
+
 def main():
+    """
+    -- body           → public/models/body.glb   (người + khung xương, dùng chung cho mọi bài)
+    -- <id>           → public/models/anim/<id>.glb (khung xương + dụng cụ + chuyển động, KHÔNG có người)
+    App ghép 2 file lại. Khung xương phải giống hệt nhau → luôn dựng người bằng cùng build_human().
+    """
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     name = argv[0] if argv else 'goblet_squat'
     clear()
     h, rig = build_human()
+    if name == 'body':
+        export_selected(OUT_DIR / 'body.glb', [h, rig], animations=False)
+        return
+    before = set(bpy.data.objects)
     end, helpers = EXERCISES[name](h, rig)
     bake(rig, end, helpers)
-    export(name)
+    props = [o for o in bpy.data.objects if o not in before and o.type == 'MESH']
     if '--render' in argv:
         render(argv[argv.index('--render') + 1], [1, 80])
+    export_selected(OUT_DIR / 'anim' / f'{name}.glb', [rig] + props, animations=True)
 
 
 main()
