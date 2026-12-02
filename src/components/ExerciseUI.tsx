@@ -1,9 +1,12 @@
 import { Box, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { EXERCISES, MUSCLE_LABEL } from '../data/exercises'
+import { modelUrl } from '../data/models'
 import { useStore } from '../store'
 import type { Exercise, Muscle } from '../types'
 import { Button, Chip, Label, Sheet } from './ui'
+
+const ExerciseModel = lazy(() => import('./ExerciseModel'))
 
 function norm(s: string) {
   return s
@@ -80,16 +83,23 @@ export function ExercisePicker({ open, onClose, onPick, title = 'Chọn bài' }:
 /** Thông tin bài: nhóm cơ, mẹo kỹ thuật, chỗ cho mô hình 3D (Phase 3D). */
 export function ExerciseInfo({ ex, open, onClose }: { ex?: Exercise; open: boolean; onClose: () => void }) {
   if (!ex) return null
+  const url = modelUrl(ex.id)
   return (
     <Sheet open={open} onClose={onClose} title={ex.name}>
       <div className="space-y-4">
-        <div className="grid aspect-video place-items-center rounded-2xl border border-dashed border-line bg-bg text-center text-sm text-mute">
-          <div>
-            <Box className="mx-auto mb-2" />
-            Mô hình 3D chuyển động
-            <div className="text-xs">sắp có</div>
+        {url && open ? (
+          <Suspense fallback={<div className="grid aspect-[4/5] place-items-center rounded-2xl bg-[#1b1e1d] text-sm text-mute">Đang tải 3D…</div>}>
+            <ExerciseModel url={url} ex={ex} />
+          </Suspense>
+        ) : (
+          <div className="grid aspect-video place-items-center rounded-2xl border border-dashed border-line bg-bg text-center text-sm text-mute">
+            <div>
+              <Box className="mx-auto mb-2" />
+              Mô hình 3D chuyển động
+              <div className="text-xs">sắp có</div>
+            </div>
           </div>
-        </div>
+        )}
         {ex.vi && <p className="text-sub">{ex.vi}</p>}
         <div>
           <Label>Nhóm cơ</Label>
