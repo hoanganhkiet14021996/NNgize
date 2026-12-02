@@ -1,0 +1,213 @@
+// Kho dữ liệu duy nhất (zustand, lưu localStorage). Chưa có đăng nhập / Supabase: sẽ thêm lớp sync sau.
+import { create } from 'zustand'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { findExercise } from './data/exercises'
+import { samplePlan } from './data/samplePlan'
+import { mondayOf, todayKey } from './lib/date'
+import { uid } from './lib/ids'
+import { isDeload, lastPerformance, prefillSets, suggest, targetSets } from './lib/training'
+import type { Exercise, Plan, PlanDay, RunLog, Session, SessionStatus, SetLog, Settings } from './types'
+
+// Lịch riêng (gitignore) nếu có trên máy này, không thì lịch mẫu.
+const privateMods = import.meta.glob<{ myPlan?: (start: string) => Plan }>('./data/private/plan.ts', { eager: true })
+export function defaultPlan(start = mondayOf(todayKey())): Plan {
+  const mod = Object.values(privateMods)[0]
+  return mod?.myPlan ? mod.myPlan(start) : samplePlan(start)
+}
+
+interface State {
+  plan: Plan
+  sessions: Session[]
+  customExercises: Exercise[]
+  settings: Settings
+  /** Đồng hồ nghỉ: thời điểm kết thúc (ms) */
+  restUntil?: number
+  restTotal?: number
+}
+
+interface Actions {
+  ex: (id: string) => Exercise | undefined
+  startStrength: (date: string, day?: PlanDay) => string
+  logDay: (input: { date: string; day?: PlanDay; type: Session['type']; title: string; status: SessionStatus; run?: RunLog; checklistDone?: string[]; feel?: number; pain?: number; note?: string }) => void
+  updateSession: (id: string, patch: Partial<Session>) => void
+  deleteSession: (id: string) => void
+  finishSession: (id: string, patch: Pick<Session, 'feel' | 'pain' | 'note'>) => void
+  addEntry: (sessionId: string, exerciseId: string) => void
+  swapEntry: (sessionId: string, entryId: string, exerciseId: string) => void
+  removeEntry: (sessionId: string, entryId: string) => void
+  moveEntry: (sessionId: string, entryId: string, dir: -1 | 1) => void
+  updateSet: (sessionId: string, entryId: string, setId: string, patch: Partial<SetLog>) => void
+  addSet: (sessionId: string, entryId: string) => void
+  removeSet: (sessionId: string, entryId: string, setId: string) => void
+  startRest: (sec: number) => void
+  stopRest: () => void
+  setPlan: (plan: Plan) => void
+  updatePlanDay: (weekday: number, patch: Partial<PlanDay>) => void
+  addCustomExercise: (e: Omit<Exercise, 'id' | 'custom'>) => string
+  setSettings: (patch: Partial<Settings>) => void
+  importAll: (data: Pick<State, 'plan' | 'sessions' | 'customExercises'>) => void
+  resetAll: () => void
+}
+
+const mapSession = (sessions: Session[], id: string, fn: (s: Session) => Session) => sessions.map((s) => (s.id === id ? fn(s) : s))
+const mapEntry = (s: Session, entryId: string, fn: (e: Session['entries'][number]) => Session['entries'][number]) => ({
+  ...s,
+  entries: s.entries.map((e) => (e.id === entryId ? fn(e) : e)),
+})
+
+export const useStore = create<State & Actions>()(
+  persist(
+    (set, get) => {
+      const newEntry = (sessionId: string, exerciseId: string, date: string, sets = 3, repMin = 8, repMax = 12) => {
+        const ex = get().ex(exerciseId)
+        const last = lastPerformance(get().sessions, exerciseId, { beforeDate: date, excludeSessionId: sessionId })
+        const sug = ex ? suggest(ex, { sets, repMin, repMax }, last) : { reps: repMin, progress: 'new' as const, reason: '' }
+        return { id: uid('e'), exerciseId, sets: prefillSets(sets, sug, () => uid('s')) }
+      }
+
+      return {
+        plan: defaultPlan(),
+        sessions: [],
+        customExercises: [],
+        settings: { restTimer: true, vibrate: true, sound: true },
+
+        ex: (id) => findExercise(id, get().customExercises),
+
+        startStrength: (date, day) => {
+          const { plan, sessions } = get()
+          const existing = sessions.find((s) => s.date === date && s.status === 'active')
+          if (existing) return existing.id
+          const id = uid('w')
+          const deload = isDeload(plan, date)
+          const entries = (day?.items ?? []).map((item) => {
+            const ex = get().ex(item.exerciseId)
+            const last = lastPerformance(sessions, item.exerciseId, { beforeDate: date })
+            const sug = ex ? suggest(ex, item, last, deload) : { reps: item.repMin, progress: 'new' as const, reason: '' }
+            return { id: uid('e'), exerciseId: item.exerciseId, planItemId: item.id, sets: prefillSets(targetSets(plan, item, date), sug, () => uid('s')) }
+          })
+          const s: Session = {
+            id,
+            date,
+            type: day?.type ?? 'strength',
+            title: day?.title ?? 'Buổi tập tự do',
+            planWeekday: day?.weekday,
+            status: 'active',
+            startedAt: Date.now(),
+            entries,
+          }
+          set({ sessions: [...sessions, s] })
+          return id
+        },
+
+        logDay: ({ date, day, ...rest }) => {
+          const s: Session = { id: uid('d'), date, planWeekday: day?.weekday, entries: [], startedAt: Date.now(), endedAt: Date.now(), ...rest }
+          set({ sessions: [...get().sessions, s] })
+        },
+
+        updateSession: (id, patch) => set({ sessions: mapSession(get().sessions, id, (s) => ({ ...s, ...patch })) }),
+        deleteSession: (id) => set({ sessions: get().sessions.filter((s) => s.id !== id) }),
+
+        finishSession: (id, patch) =>
+          set({
+            restUntil: undefined,
+            sessions: mapSession(get().sessions, id, (s) => {
+              // Bỏ set chưa tick, bỏ bài không có set nào
+              const entries = s.entries.map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) })).filter((e) => e.sets.length)
+              return { ...s, ...patch, entries, status: 'done', endedAt: Date.now() }
+            }),
+          }),
+
+        addEntry: (sessionId, exerciseId) => {
+          const s = get().sessions.find((x) => x.id === sessionId)
+          if (!s) return
+          set({ sessions: mapSession(get().sessions, sessionId, (x) => ({ ...x, entries: [...x.entries, newEntry(sessionId, exerciseId, s.date)] })) })
+        },
+
+        swapEntry: (sessionId, entryId, exerciseId) => {
+          const s = get().sessions.find((x) => x.id === sessionId)
+          const old = s?.entries.find((e) => e.id === entryId)
+          if (!s || !old) return
+          const fresh = newEntry(sessionId, exerciseId, s.date, Math.max(1, old.sets.length))
+          set({ sessions: mapSession(get().sessions, sessionId, (x) => mapEntry(x, entryId, (e) => ({ ...fresh, id: e.id, planItemId: e.planItemId }))) })
+        },
+
+        removeEntry: (sessionId, entryId) =>
+          set({ sessions: mapSession(get().sessions, sessionId, (x) => ({ ...x, entries: x.entries.filter((e) => e.id !== entryId) })) }),
+
+        moveEntry: (sessionId, entryId, dir) =>
+          set({
+            sessions: mapSession(get().sessions, sessionId, (x) => {
+              const i = x.entries.findIndex((e) => e.id === entryId)
+              const j = i + dir
+              if (i < 0 || j < 0 || j >= x.entries.length) return x
+              const entries = [...x.entries]
+              ;[entries[i], entries[j]] = [entries[j], entries[i]]
+              return { ...x, entries }
+            }),
+          }),
+
+        updateSet: (sessionId, entryId, setId, patch) =>
+          set({
+            sessions: mapSession(get().sessions, sessionId, (x) =>
+              mapEntry(x, entryId, (e) => {
+                const idx = e.sets.findIndex((s) => s.id === setId)
+                const sets = e.sets.map((s, i) => {
+                  if (s.id === setId) return { ...s, ...patch }
+                  // Đổi kg/rep ở 1 set → các set sau chưa tick đổi theo (đỡ phải gõ lại)
+                  if (i > idx && !s.done && !patch.done && ('weight' in patch || 'reps' in patch)) {
+                    return { ...s, ...('weight' in patch ? { weight: patch.weight } : {}), ...('reps' in patch ? { reps: patch.reps } : {}) }
+                  }
+                  return s
+                })
+                return { ...e, sets }
+              }),
+            ),
+          }),
+
+        addSet: (sessionId, entryId) =>
+          set({
+            sessions: mapSession(get().sessions, sessionId, (x) =>
+              mapEntry(x, entryId, (e) => {
+                const prev = e.sets[e.sets.length - 1]
+                return { ...e, sets: [...e.sets, { id: uid('s'), weight: prev?.weight, reps: prev?.reps, done: false }] }
+              }),
+            ),
+          }),
+
+        removeSet: (sessionId, entryId, setId) =>
+          set({ sessions: mapSession(get().sessions, sessionId, (x) => mapEntry(x, entryId, (e) => ({ ...e, sets: e.sets.filter((s) => s.id !== setId) }))) }),
+
+        startRest: (sec) => set({ restUntil: Date.now() + sec * 1000, restTotal: sec }),
+        stopRest: () => set({ restUntil: undefined }),
+
+        setPlan: (plan) => set({ plan }),
+        updatePlanDay: (weekday, patch) => {
+          const plan = get().plan
+          const has = plan.days.some((d) => d.weekday === weekday)
+          const days = has
+            ? plan.days.map((d) => (d.weekday === weekday ? { ...d, ...patch } : d))
+            : [...plan.days, { weekday, type: 'rest' as const, title: 'Nghỉ', items: [], ...patch }]
+          set({ plan: { ...plan, days } })
+        },
+
+        addCustomExercise: (e) => {
+          const id = uid('cx_')
+          set({ customExercises: [...get().customExercises, { ...e, id, custom: true }] })
+          return id
+        },
+
+        setSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
+        importAll: (data) => set({ plan: data.plan, sessions: data.sessions, customExercises: data.customExercises ?? [] }),
+        resetAll: () => set({ plan: defaultPlan(), sessions: [], customExercises: [], restUntil: undefined }),
+      }
+    },
+    {
+      name: 'nngize.v1',
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (s) => ({ plan: s.plan, sessions: s.sessions, customExercises: s.customExercises, settings: s.settings, restUntil: s.restUntil, restTotal: s.restTotal }),
+    },
+  ),
+)
+
+export const useActiveSession = () => useStore((s) => s.sessions.find((x) => x.status === 'active'))

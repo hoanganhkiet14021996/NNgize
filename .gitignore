@@ -1,0 +1,12 @@
+node_modules
+dist
+*.local
+.env.local
+# Lịch tập cá nhân (không đưa lên GitHub công khai)
+src/data/private/*
+!src/data/private/README.md
+
+# Sao lưu / file riêng tư
+private/
+PLAN.md
+ROADMAP.md

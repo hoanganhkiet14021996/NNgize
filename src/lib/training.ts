@@ -1,0 +1,273 @@
+// Toàn bộ phép tính tập luyện (thuần, có test). Component không tự tính lại.
+import type { Exercise, Muscle, Plan, PlanDay, PlanItem, Session, SessionEntry, SetLog } from '../types'
+import { addDays, diffDays, mondayOf, weekdayOf } from './date'
+
+// ── Chu kỳ & deload ─────────────────────────────────────────────
+
+/** Tuần thứ mấy trong chu kỳ (1..cycleWeeks). Trước ngày bắt đầu → 1. */
+export function cycleWeek(plan: Plan, date: string): number {
+  const start = mondayOf(plan.cycleStart)
+  const d = diffDays(start, mondayOf(date))
+  if (d < 0 || plan.cycleWeeks <= 0) return 1
+  return (Math.floor(d / 7) % plan.cycleWeeks) + 1
+}
+
+export function isDeload(plan: Plan, date: string): boolean {
+  return plan.deloadWeek > 0 && cycleWeek(plan, date) === plan.deloadWeek
+}
+
+/** Số set khi deload: giảm deloadPct %, tối thiểu 1. */
+export function deloadSets(sets: number, pct: number): number {
+  return Math.max(1, Math.round(sets * (1 - pct / 100)))
+}
+
+export function planDayFor(plan: Plan, date: string): PlanDay | undefined {
+  return plan.days.find((d) => d.weekday === weekdayOf(date))
+}
+
+export function runTargetFor(plan: Plan, day: PlanDay, date: string): string | undefined {
+  if (!day.run) return undefined
+  const w = cycleWeek(plan, date)
+  return day.run.byWeek?.[w - 1] || day.run.target
+}
+
+/** Số set mục tiêu của 1 bài trong ngày `date` (đã tính deload). */
+export function targetSets(plan: Plan, item: PlanItem, date: string): number {
+  return isDeload(plan, date) ? deloadSets(item.sets, plan.deloadPct) : item.sets
+}
+
+// ── Set & lần tập trước ─────────────────────────────────────────
+
+export const workingSets = (sets: SetLog[]) => sets.filter((s) => s.done && !s.warmup)
+
+export interface LastPerformance {
+  date: string
+  sessionId: string
+  sets: SetLog[]
+}
+
+/** Lần gần nhất (trước `beforeDate`, hoặc cùng ngày nhưng buổi khác) đã làm bài này. */
+export function lastPerformance(
+  sessions: Session[],
+  exerciseId: string,
+  opts: { beforeDate?: string; excludeSessionId?: string } = {},
+): LastPerformance | undefined {
+  let best: LastPerformance | undefined
+  let bestKey = ''
+  for (const s of sessions) {
+    if (s.id === opts.excludeSessionId) continue
+    if (s.status === 'skipped') continue
+    if (opts.beforeDate && s.date > opts.beforeDate) continue
+    for (const e of s.entries) {
+      if (e.exerciseId !== exerciseId) continue
+      const ws = workingSets(e.sets)
+      if (!ws.length) continue
+      const key = `${s.date}|${String(s.startedAt ?? 0).padStart(15, '0')}`
+      if (key > bestKey) {
+        bestKey = key
+        best = { date: s.date, sessionId: s.id, sets: ws }
+      }
+    }
+  }
+  return best
+}
+
+// ── Gợi ý tăng tạ (double progression) ──────────────────────────
+
+export interface Suggestion {
+  weight?: number
+  reps: number
+  /** Có tăng tạ / tăng rep so với lần trước không */
+  progress: 'up' | 'same' | 'new'
+  reason: string
+}
+
+const round = (v: number, step = 0.5) => Math.round(v / step) * step
+
+export function suggest(ex: Exercise, item: Pick<PlanItem, 'sets' | 'repMin' | 'repMax'>, last: LastPerformance | undefined, deload = false): Suggestion {
+  const repMax = item.repMax || item.repMin
+  const unit = ex.mode === 'time' ? 's' : ' rep'
+  if (!last) {
+    return { reps: item.repMin || repMax, progress: 'new', reason: 'Lần đầu: chọn mức tạ làm được đủ rep, còn 2–3 rep dự trữ' }
+  }
+  if (ex.mode !== 'weight' || ex.increment <= 0) {
+    const bestReps = Math.max(...last.sets.map((s) => s.reps ?? 0))
+    const w = Math.max(...last.sets.map((s) => s.weight ?? 0)) || undefined
+    if (deload) return { weight: w, reps: Math.max(item.repMin, bestReps - 2), progress: 'same', reason: 'Deload: nhẹ nhàng, bớt set' }
+    if (repMax > 0 && bestReps >= repMax) return { weight: w, reps: repMax, progress: 'same', reason: `Đã đạt ${repMax}${unit}: giữ, làm chậm và chuẩn hơn` }
+    return { weight: w, reps: bestReps + 1, progress: 'up', reason: `Lần trước tốt nhất ${bestReps}${unit} → thử ${bestReps + 1}` }
+  }
+
+  const top = Math.max(...last.sets.map((s) => s.weight ?? 0))
+  const atTop = last.sets.filter((s) => (s.weight ?? 0) === top)
+  const minReps = Math.min(...atTop.map((s) => s.reps ?? 0))
+  if (deload) {
+    return { weight: round(top * 0.9, ex.increment >= 2.5 ? 2.5 : 1), reps: item.repMin || repMax, progress: 'same', reason: 'Deload: ~90% tạ, bớt set, còn nhiều rep dự trữ' }
+  }
+  const enoughSets = atTop.length >= item.sets
+  if (repMax > 0 && enoughSets && minReps >= repMax) {
+    return {
+      weight: top + ex.increment,
+      reps: item.repMin || repMax,
+      progress: 'up',
+      reason: `Lần trước đủ ${repMax} rep mọi set ở ${top}kg → tăng ${ex.increment}kg`,
+    }
+  }
+  return {
+    weight: top,
+    reps: Math.min(repMax || minReps + 1, minReps + 1),
+    progress: 'same',
+    reason: `Giữ ${top}kg, cố thêm rep (lần trước ${atTop.map((s) => s.reps).join('-')})`,
+  }
+}
+
+/** Các set điền sẵn khi bắt đầu một bài. */
+export function prefillSets(count: number, s: Suggestion, makeId: () => string): SetLog[] {
+  return Array.from({ length: count }, () => ({ id: makeId(), weight: s.weight, reps: s.reps, done: false }))
+}
+
+// ── Chỉ số ──────────────────────────────────────────────────────
+
+/** 1RM ước tính (Epley). Chỉ tin được với ≤ 12 rep. */
+export function e1rm(weight: number, reps: number): number {
+  if (!weight || !reps) return 0
+  if (reps === 1) return weight
+  return Math.round(weight * (1 + reps / 30) * 10) / 10
+}
+
+export const volume = (sets: SetLog[]) => workingSets(sets).reduce((a, s) => a + (s.weight ?? 0) * (s.reps ?? 0), 0)
+
+export interface HistoryPoint {
+  date: string
+  topWeight: number
+  bestE1rm: number
+  bestReps: number
+  volume: number
+  sets: SetLog[]
+}
+
+export function exerciseHistory(sessions: Session[], exerciseId: string): HistoryPoint[] {
+  const out: HistoryPoint[] = []
+  for (const s of sessions) {
+    if (s.status === 'skipped') continue
+    const ws = s.entries.filter((e) => e.exerciseId === exerciseId).flatMap((e) => workingSets(e.sets))
+    if (!ws.length) continue
+    out.push({
+      date: s.date,
+      topWeight: Math.max(...ws.map((x) => x.weight ?? 0)),
+      bestE1rm: Math.max(...ws.map((x) => e1rm(x.weight ?? 0, x.reps ?? 0))),
+      bestReps: Math.max(...ws.map((x) => x.reps ?? 0)),
+      volume: volume(ws),
+      sets: ws,
+    })
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date))
+}
+
+export interface Records {
+  topWeight?: { value: number; reps: number; date: string }
+  bestE1rm?: { value: number; date: string }
+  bestReps?: { value: number; date: string }
+}
+
+export function records(history: HistoryPoint[]): Records {
+  const r: Records = {}
+  for (const h of history) {
+    for (const s of h.sets) {
+      const w = s.weight ?? 0
+      const reps = s.reps ?? 0
+      if (w > 0 && (!r.topWeight || w > r.topWeight.value || (w === r.topWeight.value && reps > r.topWeight.reps))) r.topWeight = { value: w, reps, date: h.date }
+      const e = e1rm(w, reps)
+      if (e > 0 && (!r.bestE1rm || e > r.bestE1rm.value)) r.bestE1rm = { value: e, date: h.date }
+      if (reps > 0 && (!r.bestReps || reps > r.bestReps.value)) r.bestReps = { value: reps, date: h.date }
+    }
+  }
+  return r
+}
+
+/** Kỷ lục mới trong buổi `session` so với mọi buổi trước đó. */
+export function sessionPRs(sessions: Session[], session: Session, find: (id: string) => Exercise | undefined): string[] {
+  const out: string[] = []
+  const before = sessions.filter((s) => s.id !== session.id && s.date <= session.date && s.status !== 'skipped')
+  for (const e of session.entries) {
+    const ex = find(e.exerciseId)
+    if (!ex || ex.mode !== 'weight') continue
+    const ws = workingSets(e.sets)
+    if (!ws.length) continue
+    const prev = records(exerciseHistory(before, e.exerciseId))
+    if (!prev.bestE1rm) continue // lần đầu không tính kỷ lục
+    const top = Math.max(...ws.map((s) => s.weight ?? 0))
+    const best = Math.max(...ws.map((s) => e1rm(s.weight ?? 0, s.reps ?? 0)))
+    if (prev.topWeight && top > prev.topWeight.value) out.push(`${ex.name}: tạ nặng nhất ${top}kg`)
+    else if (best > prev.bestE1rm.value) out.push(`${ex.name}: 1RM ước tính ${best}kg`)
+  }
+  return out
+}
+
+// ── Tuần ────────────────────────────────────────────────────────
+
+export interface DayStatus {
+  date: string
+  plan?: PlanDay
+  sessions: Session[]
+  state: 'done' | 'partial' | 'skipped' | 'planned' | 'missed' | 'rest' | 'active'
+}
+
+export function weekDays(plan: Plan, sessions: Session[], monday: string, today: string): DayStatus[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(monday, i)
+    const day = planDayFor(plan, date)
+    const ss = sessions.filter((s) => s.date === date)
+    let state: DayStatus['state']
+    if (ss.some((s) => s.status === 'active')) state = 'active'
+    else if (ss.some((s) => s.status === 'done')) state = 'done'
+    else if (ss.some((s) => s.status === 'partial')) state = 'partial'
+    else if (ss.some((s) => s.status === 'skipped')) state = 'skipped'
+    else if (!day || day.type === 'rest') state = 'rest'
+    else state = date < today ? 'missed' : 'planned'
+    return { date, plan: day, sessions: ss, state }
+  })
+}
+
+export interface WeekSummary {
+  strengthDone: number
+  strengthPlanned: number
+  runDone: number
+  runPlanned: number
+  runMinutes: number
+  runKm: number
+  totalSets: number
+  /** Số set "hiệu quả" theo nhóm cơ: cơ chính = 1, cơ phụ = 0,5 */
+  muscleSets: Partial<Record<Muscle, number>>
+  tonnage: number
+}
+
+export function weekSummary(days: DayStatus[], find: (id: string) => Exercise | undefined): WeekSummary {
+  const sum: WeekSummary = { strengthDone: 0, strengthPlanned: 0, runDone: 0, runPlanned: 0, runMinutes: 0, runKm: 0, totalSets: 0, muscleSets: {}, tonnage: 0 }
+  for (const d of days) {
+    if (d.plan?.type === 'strength') sum.strengthPlanned++
+    if (d.plan?.type === 'run') sum.runPlanned++
+    for (const s of d.sessions) {
+      if (s.status === 'skipped' || s.status === 'active') continue
+      if (s.type === 'strength') sum.strengthDone++
+      if (s.type === 'run') {
+        sum.runDone++
+        sum.runMinutes += s.run?.minutes ?? 0
+        sum.runKm += s.run?.km ?? 0
+      }
+      for (const e of s.entries) addEntry(sum, e, find)
+    }
+  }
+  sum.runKm = Math.round(sum.runKm * 10) / 10
+  return sum
+}
+
+function addEntry(sum: WeekSummary, e: SessionEntry, find: (id: string) => Exercise | undefined) {
+  const ex = find(e.exerciseId)
+  const n = workingSets(e.sets).length
+  if (!ex || !n) return
+  sum.totalSets += n
+  sum.tonnage += volume(e.sets)
+  for (const m of ex.primary) sum.muscleSets[m] = (sum.muscleSets[m] ?? 0) + n
+  for (const m of ex.secondary) sum.muscleSets[m] = (sum.muscleSets[m] ?? 0) + n * 0.5
+}

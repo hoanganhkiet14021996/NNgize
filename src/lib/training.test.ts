@@ -1,0 +1,107 @@
+import { describe, expect, test } from 'vitest'
+import { findExercise } from '../data/exercises'
+import { samplePlan } from '../data/samplePlan'
+import type { Session } from '../types'
+import { mondayOf, parsePace } from './date'
+import { cycleWeek, deloadSets, e1rm, exerciseHistory, isDeload, lastPerformance, records, sessionPRs, suggest, weekDays, weekSummary } from './training'
+
+const bench = findExercise('bench_press')!
+const pushup = findExercise('push_up')!
+const item = { sets: 3, repMin: 6, repMax: 8 }
+
+const sess = (id: string, date: string, sets: [number, number][], ex = 'bench_press'): Session => ({
+  id,
+  date,
+  type: 'strength',
+  title: 't',
+  status: 'done',
+  startedAt: 1,
+  entries: [{ id: 'e' + id, exerciseId: ex, sets: sets.map(([w, r], i) => ({ id: `${id}${i}`, weight: w, reps: r, done: true })) }],
+})
+
+describe('chu kỳ', () => {
+  const plan = samplePlan('2026-11-30') // Thứ 2
+  test('tuần 1..4 rồi quay lại', () => {
+    expect(cycleWeek(plan, '2026-11-30')).toBe(1)
+    expect(cycleWeek(plan, '2026-12-06')).toBe(1) // CN cùng tuần
+    expect(cycleWeek(plan, '2026-12-07')).toBe(2)
+    expect(cycleWeek(plan, '2026-12-21')).toBe(4)
+    expect(isDeload(plan, '2026-12-21')).toBe(true)
+    expect(cycleWeek(plan, '2026-12-28')).toBe(1)
+    expect(cycleWeek(plan, '2026-11-01')).toBe(1) // trước ngày bắt đầu
+  })
+  test('deload giảm 40% set', () => {
+    expect(deloadSets(4, 40)).toBe(2)
+    expect(deloadSets(3, 40)).toBe(2)
+    expect(deloadSets(1, 40)).toBe(1)
+  })
+  test('mondayOf', () => {
+    expect(mondayOf('2026-12-06')).toBe('2026-11-30')
+    expect(mondayOf('2026-12-01')).toBe('2026-11-30')
+  })
+})
+
+describe('gợi ý tạ', () => {
+  test('lần đầu', () => {
+    expect(suggest(bench, item, undefined).progress).toBe('new')
+  })
+  test('đủ rep mọi set → tăng tạ', () => {
+    const last = lastPerformance([sess('a', '2026-11-01', [[60, 8], [60, 8], [60, 8]])], 'bench_press')
+    const s = suggest(bench, item, last)
+    expect(s.weight).toBe(62.5)
+    expect(s.reps).toBe(6)
+    expect(s.progress).toBe('up')
+  })
+  test('chưa đủ rep → giữ tạ, +1 rep', () => {
+    const last = lastPerformance([sess('a', '2026-11-01', [[60, 8], [60, 7], [60, 6]])], 'bench_press')
+    const s = suggest(bench, item, last)
+    expect(s.weight).toBe(60)
+    expect(s.reps).toBe(7)
+  })
+  test('thiếu set → không tăng', () => {
+    const last = lastPerformance([sess('a', '2026-11-01', [[60, 8], [60, 8]])], 'bench_press')
+    expect(suggest(bench, item, last).weight).toBe(60)
+  })
+  test('deload ~90%', () => {
+    const last = lastPerformance([sess('a', '2026-11-01', [[60, 8]])], 'bench_press')
+    expect(suggest(bench, item, last, true).weight).toBe(55)
+  })
+  test('bài không tạ → +1 rep', () => {
+    const last = lastPerformance([sess('a', '2026-11-01', [[0, 12]], 'push_up')], 'push_up')
+    expect(suggest(pushup, { sets: 2, repMin: 0, repMax: 0 }, last).reps).toBe(13)
+  })
+  test('lấy buổi mới nhất, bỏ buổi đang tập', () => {
+    const ss = [sess('a', '2026-11-01', [[50, 8]]), sess('b', '2026-11-08', [[55, 8]]), sess('c', '2026-11-15', [[57.5, 8]])]
+    expect(lastPerformance(ss, 'bench_press', { excludeSessionId: 'c' })?.sessionId).toBe('b')
+  })
+})
+
+describe('chỉ số', () => {
+  test('e1rm Epley', () => {
+    expect(e1rm(100, 1)).toBe(100)
+    expect(e1rm(60, 8)).toBe(76)
+  })
+  test('kỷ lục và PR', () => {
+    const ss = [sess('a', '2026-11-01', [[60, 8]]), sess('b', '2026-11-08', [[62.5, 6]])]
+    const r = records(exerciseHistory(ss, 'bench_press'))
+    expect(r.topWeight?.value).toBe(62.5)
+    expect(sessionPRs(ss, ss[1], (id) => findExercise(id))).toEqual(['Bench press: tạ nặng nhất 62.5kg'])
+  })
+  test('tuần: đếm buổi + set theo nhóm cơ', () => {
+    const plan = samplePlan('2026-11-30')
+    const run: Session = { id: 'r', date: '2026-12-01', type: 'run', title: 'z2', status: 'done', entries: [], run: { minutes: 40, km: 6.5 } }
+    const days = weekDays(plan, [sess('a', '2026-11-30', [[60, 8], [60, 8]]), run], '2026-11-30', '2026-12-03')
+    expect(days[0].state).toBe('done')
+    expect(days[2].state).toBe('missed') // T4 chân, chưa tập
+    const w = weekSummary(days, (id) => findExercise(id))
+    expect(w.strengthDone).toBe(1)
+    expect(w.runMinutes).toBe(40)
+    expect(w.muscleSets.chest).toBe(2)
+    expect(w.muscleSets.triceps).toBe(1)
+  })
+  test('parsePace', () => {
+    expect(parsePace('5:30')).toBe(330)
+    expect(parsePace('6')).toBe(360)
+    expect(parsePace('')).toBeUndefined()
+  })
+})

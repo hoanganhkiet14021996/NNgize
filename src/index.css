@@ -1,0 +1,90 @@
+@import 'tailwindcss';
+
+/* Bảng màu NNgize: nền gần đen + xanh chanh "năng lượng". Mọi màu qua biến để sau thêm theme sáng. */
+:root {
+  --bg: #0b0d0c;
+  --card: #151917;
+  --card2: #1c211e;
+  --line: #262c28;
+  --ink: #f1f5f2;
+  --sub: #a3ada6;
+  --mute: #6f7a73;
+  --accent: #c6f432;
+  --on-accent: #0b0d0c;
+  --accent-soft: rgba(198, 244, 50, 0.14);
+  --run: #38bdf8;
+  --run-soft: rgba(56, 189, 248, 0.14);
+  --sport: #f59e0b;
+  --sport-soft: rgba(245, 158, 11, 0.14);
+  --bad: #f87171;
+  --bad-soft: rgba(248, 113, 113, 0.14);
+  --good: #4ade80;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-card2: var(--card2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-sub: var(--sub);
+  --color-mute: var(--mute);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-run: var(--run);
+  --color-run-soft: var(--run-soft);
+  --color-sport: var(--sport);
+  --color-sport-soft: var(--sport-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-good: var(--good);
+  --font-sans: 'Inter Variable', system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+input,
+textarea,
+select {
+  font-size: 16px; /* iPhone không tự phóng to khi bấm vào ô nhập */
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top), 0.75rem);
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+.sheet-up {
+  animation: sheet-up 0.22s ease-out;
+}

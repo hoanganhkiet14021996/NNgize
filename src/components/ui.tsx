@@ -1,0 +1,146 @@
+import { X } from 'lucide-react'
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+
+export function cx(...c: (string | false | null | undefined)[]) {
+  return c.filter(Boolean).join(' ')
+}
+
+type Variant = 'primary' | 'ghost' | 'soft' | 'danger' | 'run'
+export function Button({ variant = 'soft', className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+  const v: Record<Variant, string> = {
+    primary: 'bg-accent text-on-accent font-semibold',
+    soft: 'bg-card2 text-ink border border-line',
+    ghost: 'text-sub',
+    danger: 'bg-bad-soft text-bad',
+    run: 'bg-run text-on-accent font-semibold',
+  }
+  return (
+    <button
+      {...p}
+      className={cx('inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm transition active:scale-[0.98] disabled:opacity-40', v[variant], className)}
+    />
+  )
+}
+
+export function Card({ className, children, onClick }: { className?: string; children: ReactNode; onClick?: () => void }) {
+  return (
+    <div onClick={onClick} className={cx('rounded-2xl border border-line bg-card p-4', onClick && 'cursor-pointer active:bg-card2', className)}>
+      {children}
+    </div>
+  )
+}
+
+export function Chip({ children, tone = 'mute', className }: { children: ReactNode; tone?: 'mute' | 'accent' | 'run' | 'sport' | 'bad'; className?: string }) {
+  const t = {
+    mute: 'bg-card2 text-sub',
+    accent: 'bg-accent-soft text-accent',
+    run: 'bg-run-soft text-run',
+    sport: 'bg-sport-soft text-sport',
+    bad: 'bg-bad-soft text-bad',
+  }[tone]
+  return <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium', t, className)}>{children}</span>
+}
+
+/** Bảng trượt từ dưới lên. Bấm ra ngoài KHÔNG đóng (tránh mất chữ đang gõ) trừ khi dismissOnBackdrop. */
+export function Sheet({ open, onClose, title, children, dismissOnBackdrop = true }: { open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; dismissOnBackdrop?: boolean }) {
+  useEffect(() => {
+    if (!open) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [open])
+  if (!open) return null
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60" onClick={dismissOnBackdrop ? onClose : undefined}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="sheet-up pb-safe flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-3xl border-t border-line bg-card"
+      >
+        <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
+          <div className="text-base font-semibold">{title}</div>
+          <button onClick={onClose} className="grid size-9 place-items-center rounded-full bg-card2 text-sub" aria-label="Đóng">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="overflow-y-auto px-4 pb-4">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+/** Ô số: cho phép gõ dở ("62," / "") mà không nhảy giá trị. */
+export function NumInput({ value, onChange, className, placeholder, step = 'any' }: { value?: number; onChange: (v?: number) => void; className?: string; placeholder?: string; step?: string }) {
+  const [text, setText] = useState(value === undefined ? '' : String(value))
+  useEffect(() => {
+    const parsed = text.trim() === '' ? undefined : Number(text.replace(',', '.'))
+    if (parsed !== value) setText(value === undefined ? '' : String(value))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value])
+  return (
+    <input
+      inputMode="decimal"
+      step={step}
+      value={text}
+      placeholder={placeholder}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => {
+        const t = e.target.value
+        setText(t)
+        if (t.trim() === '') return onChange(undefined)
+        const v = Number(t.replace(',', '.'))
+        if (!isNaN(v)) onChange(v)
+      }}
+      className={cx('h-11 w-full rounded-xl border border-line bg-bg px-2 text-center tnum outline-none focus:border-accent', className)}
+    />
+  )
+}
+
+/** Nút bấm 2 lần để xác nhận (không dùng window.confirm: trình duyệt trong app không hiện). */
+export function ConfirmButton({ onConfirm, children, confirmText = 'Bấm lần nữa để xác nhận', variant = 'danger', className }: { onConfirm: () => void; children: ReactNode; confirmText?: string; variant?: Variant; className?: string }) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const t = setTimeout(() => setArmed(false), 3000)
+    return () => clearTimeout(t)
+  }, [armed])
+  return (
+    <Button variant={variant} className={className} onClick={() => (armed ? (setArmed(false), onConfirm()) : setArmed(true))}>
+      {armed ? confirmText : children}
+    </Button>
+  )
+}
+
+export function Scale({ value, onChange, from, to, labels }: { value?: number; onChange: (v?: number) => void; from: number; to: number; labels?: [string, string] }) {
+  const n = to - from + 1
+  return (
+    <div>
+      <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+        {Array.from({ length: n }, (_, i) => from + i).map((v) => (
+          <button
+            key={v}
+            onClick={() => onChange(value === v ? undefined : v)}
+            className={cx('h-10 rounded-lg text-sm tnum', value === v ? 'bg-accent font-semibold text-on-accent' : 'bg-card2 text-sub')}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+      {labels && (
+        <div className="mt-1 flex justify-between text-[11px] text-mute">
+          <span>{labels[0]}</span>
+          <span>{labels[1]}</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function Label({ children }: { children: ReactNode }) {
+  return <div className="mb-1.5 text-xs font-medium tracking-wide text-mute uppercase">{children}</div>
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <div className="rounded-2xl border border-dashed border-line p-6 text-center text-sm text-mute">{children}</div>
+}
