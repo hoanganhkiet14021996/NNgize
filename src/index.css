@@ -1,25 +1,49 @@
 @import 'tailwindcss';
 
-/* Bảng màu NNgize: nền gần đen + xanh chanh "năng lượng". Mọi màu qua biến để sau thêm theme sáng. */
+/* Bảng màu NNgize: nền gần đen + xanh chanh "năng lượng". Mọi màu qua biến.
+   Mặc định tối; html[data-theme='light'] = sáng (đặt ở src/lib/theme.ts). */
 :root {
-  --bg: #0b0d0c;
-  --card: #151917;
-  --card2: #1c211e;
-  --line: #262c28;
-  --ink: #f1f5f2;
-  --sub: #a3ada6;
-  --mute: #6f7a73;
-  --accent: #c6f432;
-  --on-accent: #0b0d0c;
-  --accent-soft: rgba(198, 244, 50, 0.14);
-  --run: #38bdf8;
-  --run-soft: rgba(56, 189, 248, 0.14);
-  --sport: #f59e0b;
-  --sport-soft: rgba(245, 158, 11, 0.14);
-  --bad: #f87171;
-  --bad-soft: rgba(248, 113, 113, 0.14);
-  --good: #4ade80;
+  /* Tối: nền navy, nhấn xanh cổ vịt, chạy = xanh dương nhạt, đá banh/cảnh báo = nâu cát */
+  --bg: #0b1320;
+  --card: #121c2c;
+  --card2: #1a2638;
+  --line: #243248;
+  --ink: #edf2f7;
+  --sub: #a3b2c4;
+  --mute: #6d7f95;
+  --accent: #3cc6b6;
+  --on-accent: #062724;
+  --accent-soft: rgba(60, 198, 182, 0.14);
+  --run: #86c5f2;
+  --run-soft: rgba(134, 197, 242, 0.13);
+  --sport: #d4ac76;
+  --sport-soft: rgba(212, 172, 118, 0.14);
+  --bad: #c98a62;
+  --bad-soft: rgba(201, 138, 98, 0.15);
+  --good: #3cc6b6;
   color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  /* Sáng: nền trắng xám xanh, chữ navy, nhấn cổ vịt đậm, nâu cho cảnh báo */
+  --bg: #f2f5f8;
+  --card: #ffffff;
+  --card2: #e8edf3;
+  --line: #d6dee7;
+  --ink: #0f1d33;
+  --sub: #45566d;
+  --mute: #7a8899;
+  --accent: #0f7068;
+  --on-accent: #ffffff;
+  --accent-soft: rgba(15, 112, 104, 0.1);
+  --run: #1f6fb2;
+  --run-soft: rgba(31, 111, 178, 0.1);
+  --sport: #8a5a2b;
+  --sport-soft: rgba(138, 90, 43, 0.1);
+  --bad: #9b5531;
+  --bad-soft: rgba(155, 85, 49, 0.1);
+  --good: #0f7068;
+  color-scheme: light;
 }
 
 @theme inline {

@@ -2,11 +2,13 @@ import { CalendarDays, ClipboardList, Home, TrendingUp } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { SettingsSheet } from './components/SettingsSheet'
 import { cx } from './components/ui'
+import { useApplyTheme } from './lib/theme'
 import { PlanScreen } from './screens/PlanScreen'
 import { Progress } from './screens/Progress'
 import { Today } from './screens/Today'
 import { Week } from './screens/Week'
 import { Workout } from './screens/Workout'
+import { useStore } from './store'
 
 const TABS = [
   { id: 'today', label: 'Hôm nay', Icon: Home },
@@ -25,6 +27,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>(readHash)
   const [workout, setWorkout] = useState<string>()
   const [settings, setSettings] = useState(false)
+  useApplyTheme(useStore((s) => s.settings.theme))
 
   useEffect(() => {
     const on = () => setTab(readHash())

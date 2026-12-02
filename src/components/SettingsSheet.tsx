@@ -50,6 +50,17 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
         </div>
 
         <div>
+          <Label>Giao diện</Label>
+          <div className="grid grid-cols-3 gap-1.5">
+            {([['auto', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']] as const).map(([v, t]) => (
+              <button key={v} onClick={() => s.setSettings({ theme: v })} className={cx('h-10 rounded-lg text-sm', (s.settings.theme ?? 'auto') === v ? 'bg-accent font-semibold text-on-accent' : 'bg-card2 text-sub')}>
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
           <Label>Khi tập</Label>
           <Toggle label="Tự bật đồng hồ nghỉ sau mỗi set" on={s.settings.restTimer} set={(v) => s.setSettings({ restTimer: v })} />
           <Toggle label="Âm báo hết giờ nghỉ" on={s.settings.sound !== false} set={(v) => s.setSettings({ sound: v })} />
@@ -104,7 +115,7 @@ function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boole
     <button onClick={() => set(!on)} className="flex w-full items-center justify-between py-2 text-left text-sm">
       {label}
       <span className={cx('relative h-7 w-12 rounded-full transition', on ? 'bg-accent' : 'bg-card2')}>
-        <span className={cx('absolute top-1 size-5 rounded-full bg-white transition', on ? 'left-6' : 'left-1')} />
+        <span className={cx('absolute top-1 size-5 rounded-full bg-white shadow transition', on ? 'left-6' : 'left-1')} />
       </span>
     </button>
   )

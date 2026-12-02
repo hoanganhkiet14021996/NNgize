@@ -141,6 +141,10 @@ export interface Settings {
   vibrate: boolean
   /** Âm báo hết giờ nghỉ (undefined = bật, cho dữ liệu cũ) */
   sound?: boolean
+  /** Giao diện: auto = theo cài đặt máy (undefined = auto) */
+  theme?: ThemePref
   /** Lần sao lưu gần nhất (ms) */
   lastBackupAt?: number
 }
+
+export type ThemePref = 'auto' | 'light' | 'dark'
