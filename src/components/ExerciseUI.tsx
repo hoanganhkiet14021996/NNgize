@@ -23,7 +23,7 @@ export function ExercisePicker({ open, onClose, onPick, title = 'Chọn bài' }:
   const [q, setQ] = useState('')
   const [muscle, setMuscle] = useState<Muscle | ''>('')
   const all = useMemo(() => [...custom, ...EXERCISES], [custom])
-  const list = all.filter((e) => (!muscle || e.primary.includes(muscle)) && (!q || norm(`${e.name} ${e.vi ?? ''}`).includes(norm(q))))
+  const list = all.filter((e) => (!muscle || e.primary.includes(muscle)) && (!q || norm(`${e.name} ${e.vi ?? ''} ${e.equipment}`).includes(norm(q))))
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>

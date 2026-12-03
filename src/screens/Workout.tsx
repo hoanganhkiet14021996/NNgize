@@ -217,38 +217,58 @@ export function Workout({
       <Sheet
         open={list}
         onClose={() => setList(false)}
-        title={`${session.title}`}
+        title="Danh sách bài · bấm ↑↓ để đổi thứ tự"
       >
         <div className="space-y-1.5">
           {session.entries.map((e, i) => {
             const ex = useStore.getState().ex(e.exerciseId);
             const d = e.sets.filter((x) => x.done).length;
             return (
-              <button
+              <div
                 key={e.id}
-                onClick={() => (go(i), setList(false))}
                 className={cx(
-                  "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left",
+                  "flex items-center gap-1 rounded-xl pr-1",
                   i === cur ? "bg-accent-soft" : "bg-card2",
                 )}
               >
-                <span
-                  className={cx(
-                    "grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold",
-                    entryDone(e)
-                      ? "bg-accent text-on-accent"
-                      : "bg-bg text-sub",
-                  )}
+                <button
+                  onClick={() => (go(i), setList(false))}
+                  className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left"
                 >
-                  {entryDone(e) ? <Check size={14} strokeWidth={3} /> : i + 1}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                  {ex?.name ?? e.exerciseId}
-                </span>
-                <span className="text-xs text-mute tnum">
-                  {d}/{e.sets.length}
-                </span>
-              </button>
+                  <span
+                    className={cx(
+                      "grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold",
+                      entryDone(e)
+                        ? "bg-accent text-on-accent"
+                        : "bg-bg text-sub",
+                    )}
+                  >
+                    {entryDone(e) ? <Check size={14} strokeWidth={3} /> : i + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                    {ex?.name ?? e.exerciseId}
+                  </span>
+                  <span className="text-xs text-mute tnum">
+                    {d}/{e.sets.length}
+                  </span>
+                </button>
+                {([-1, 1] as const).map((dir) => (
+                  <button
+                    key={dir}
+                    disabled={i + dir < 0 || i + dir >= n}
+                    onClick={() => {
+                      useStore.getState().moveEntry(session.id, e.id, dir);
+                      // giữ màn hình đang ở đúng bài đang tập
+                      if (i === cur) setIdx(i + dir);
+                      else if (i + dir === cur) setIdx(i);
+                    }}
+                    className="grid size-9 place-items-center rounded-lg text-sub active:bg-bg disabled:opacity-25"
+                    aria-label={dir < 0 ? "Đưa lên trước" : "Đưa xuống sau"}
+                  >
+                    {dir < 0 ? <ArrowUp size={17} /> : <ArrowDown size={17} />}
+                  </button>
+                ))}
+              </div>
             );
           })}
           <Button
