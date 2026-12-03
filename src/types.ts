@@ -53,7 +53,7 @@ export interface PlanItem {
   note?: string
 }
 
-export type RunKind = 'zone2' | 'long' | 'interval' | 'easy' | 'tempo'
+export type RunKind = 'zone2' | 'long' | 'interval' | 'easy' | 'tempo' | 'recovery'
 
 export interface RunPlan {
   kind: RunKind
@@ -123,6 +123,8 @@ export interface SessionEntry {
 export type SessionStatus = 'active' | 'done' | 'skipped' | 'partial'
 
 export interface RunLog {
+  /** Loại buổi: easy / long / interval… */
+  kind?: RunKind
   minutes?: number
   km?: number
   /** giây / km */

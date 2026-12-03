@@ -38,6 +38,7 @@ import {
   targetSets,
   workingSets,
 } from "../lib/training";
+import { runKindLabel } from "../data/runKinds";
 import { useActiveSession, useStore } from "../store";
 import type { DayType, PlanDay, Session } from "../types";
 
@@ -640,6 +641,7 @@ export function DoneCard({ s, onClick }: { s: Session; onClick?: () => void }) {
           <span>{formatDuration(s.endedAt - s.startedAt)}</span>
         )}
         {sets > 0 && <span>{sets} set</span>}
+        {s.run?.kind && <span>{runKindLabel(s.run.kind)}</span>}
         {s.run?.minutes && <span>{s.run.minutes}'</span>}
         {s.run?.km && <span>{s.run.km} km</span>}
         {s.run?.paceSec && <span>{formatPace(s.run.paceSec)}</span>}

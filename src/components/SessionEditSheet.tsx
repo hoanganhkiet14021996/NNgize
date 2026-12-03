@@ -2,6 +2,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { formatPace, parsePace } from "../lib/date";
 import { useStore } from "../store";
 import type { SessionStatus } from "../types";
+import { RunKindPicker } from "./RunKind";
 import { Button, ConfirmButton, Label, NumInput, Scale, Sheet, cx } from "./ui";
 
 /** Sửa buổi đã lưu: tên, ngày, trạng thái, số liệu chạy, cảm giác, đau, ghi chú. Bài/set → mở lại buổi. */
@@ -70,6 +71,12 @@ export function SessionEditSheet({
           ))}
         </div>
 
+        {s.type === "run" && (
+          <RunKindPicker
+            value={s.run?.kind}
+            onChange={(v) => patch({ run: { ...s.run, kind: v } })}
+          />
+        )}
         {isRun && (
           <div className="grid grid-cols-3 gap-2">
             <label className="block">

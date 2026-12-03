@@ -31,6 +31,7 @@ import type { DayType } from "../types";
 import { PlanScreen } from "./PlanScreen";
 import { DoneCard, groupBy, TYPE_META } from "./Today";
 import { fmtNum } from "../lib/format";
+import { runKindLabel } from "../data/runKinds";
 
 const FILL: Record<Exclude<DayType, "rest">, string> = {
   strength: "var(--accent)",
@@ -364,6 +365,7 @@ function WeekTimeline({ onOpen }: { onOpen: (date: string) => void }) {
               : undefined);
           const info = isDone
             ? [
+                runKindLabel(s?.run?.kind) ?? "",
                 mins ? `${mins}'` : "",
                 s?.run?.km ? `${s.run.km} km` : "",
                 sets ? `${sets} set` : "",

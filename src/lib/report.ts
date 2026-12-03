@@ -1,5 +1,6 @@
 // Báo cáo markdown để dán vào AI bên ngoài (Claude / Gemini / pt-coach).
 import { MUSCLE_LABEL } from '../data/exercises'
+import { runKindLabel } from '../data/runKinds'
 import type { Exercise, Muscle, Plan, Session } from '../types'
 import { addDays, formatDay, formatPace, mondayOf, WEEKDAY_LONG, weekdayOf } from './date'
 import { cycleWeek, exerciseHistory, hasCycle, isDeload, records, weekDays, weekSummary, workingSets } from './training'
@@ -38,7 +39,7 @@ export function buildReport(plan: Plan, sessions: Session[], find: (id: string) 
     const st = s.status === 'skipped' ? 'BỎ' : s.status === 'partial' ? 'rút ngắn' : 'xong'
     const extra = [s.feel && `cảm giác ${s.feel}/5`].filter(Boolean).join(', ')
     L.push(`### ${formatDay(s.date)} — ${s.title} (${st}${extra ? `, ${extra}` : ''})`)
-    if (s.run && (s.run.minutes || s.run.km)) L.push(`- Chạy: ${s.run.minutes ?? '?'}'${s.run.km ? `, ${s.run.km}km` : ''}${s.run.paceSec ? `, pace ${formatPace(s.run.paceSec)}` : ''}`)
+    if (s.run && (s.run.minutes || s.run.km)) L.push(`- Chạy${s.run.kind ? ` (${runKindLabel(s.run.kind)})` : ''}: ${s.run.minutes ?? '?'}'${s.run.km ? `, ${s.run.km}km` : ''}${s.run.paceSec ? `, pace ${formatPace(s.run.paceSec)}` : ''}`)
     for (const e of s.entries) {
       const ex = find(e.exerciseId)
       const ws = workingSets(e.sets)
