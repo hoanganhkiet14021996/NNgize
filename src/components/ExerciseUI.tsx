@@ -23,10 +23,13 @@ export function ExercisePicker({ open, onClose, onPick, title = 'Chọn bài' }:
   const [q, setQ] = useState('')
   const [muscle, setMuscle] = useState<Muscle | ''>('')
   const all = useMemo(() => [...custom, ...EXERCISES], [custom])
-  const list = all.filter((e) => (!muscle || e.primary.includes(muscle)) && (!q || norm(`${e.name} ${e.vi ?? ''} ${e.equipment}`).includes(norm(q))))
+  const words = norm(q).split(/\s+/).filter(Boolean)
+  const list = all.filter((e) => (!muscle || e.primary.includes(muscle)) && (!words.length || words.every((w) => norm(`${e.name} ${e.vi ?? ''} ${e.equipment}`).includes(w))))
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
+      {/* Luôn cao gần full màn hình: ô tìm + kết quả nằm phía trên, không bị bàn phím che khi còn ít bài */}
+      <div className="min-h-[80dvh]">
       <div className="sticky top-0 z-10 -mx-4 bg-card px-4 pb-2">
         <div className="flex items-center gap-2 rounded-xl border border-line bg-bg px-3">
           <Search size={16} className="text-mute" />
@@ -76,6 +79,7 @@ export function ExercisePicker({ open, onClose, onPick, title = 'Chọn bài' }:
           + Tạo bài mới "{q.trim()}"
         </Button>
       )}
+      </div>
     </Sheet>
   )
 }
