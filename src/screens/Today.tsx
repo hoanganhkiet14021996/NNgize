@@ -1,15 +1,16 @@
 import {
   Check,
   ChevronDown,
-  Dumbbell,
-  Footprints,
   Moon,
+  Pencil,
   Play,
   Settings2,
-  Trophy,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { emojiIcon, TYPE_EMOJI, type IconProps } from "../components/icons";
+import { useMemo, useState, type ReactElement } from "react";
+import { DayEditSheet } from "../components/DayEditSheet";
 import { DayLogSheet } from "../components/DayLogSheet";
+import { SessionEditSheet } from "../components/SessionEditSheet";
 import { BodyMap } from "../components/Visual";
 import { Button, Card, Chip, cx } from "../components/ui";
 import {
@@ -28,6 +29,9 @@ import {
   hasCycle,
   estimateMinutes,
   isDeload,
+  dayActivities,
+  isOverridden,
+  matchActivities,
   muscleLoad,
   planDayFor,
   runTargetFor,
@@ -42,13 +46,13 @@ export const TYPE_META: Record<
   {
     label: string;
     tone: "accent" | "run" | "sport" | "mute";
-    Icon: typeof Dumbbell;
+    Icon: (p: IconProps) => ReactElement;
   }
 > = {
-  strength: { label: "Tạ", tone: "accent", Icon: Dumbbell },
-  run: { label: "Chạy", tone: "run", Icon: Footprints },
-  sport: { label: "Thể thao", tone: "sport", Icon: Trophy },
-  rest: { label: "Nghỉ", tone: "mute", Icon: Moon },
+  strength: { label: "Tạ", tone: "accent", Icon: emojiIcon(TYPE_EMOJI.strength, "Tạ") },
+  run: { label: "Chạy", tone: "run", Icon: emojiIcon(TYPE_EMOJI.run, "Chạy") },
+  sport: { label: "Đá banh", tone: "sport", Icon: emojiIcon(TYPE_EMOJI.sport, "Đá banh") },
+  rest: { label: "Nghỉ", tone: "mute", Icon: emojiIcon(TYPE_EMOJI.rest, "Nghỉ") },
 };
 
 export function Today({
@@ -69,6 +73,10 @@ export function Today({
   );
   const [log, setLog] = useState<PlanDay | undefined | null>(null);
   const [pickOther, setPickOther] = useState(false);
+  const [editDay, setEditDay] = useState<string>();
+  const [editSession, setEditSession] = useState<string>();
+  const setDayOverride = useStore((s) => s.setDayOverride);
+  const updateSession = useStore((s) => s.updateSession);
   const week = cycleWeek(plan, today);
   const deload = isDeload(plan, today);
 
@@ -97,33 +105,52 @@ export function Today({
 
       <BackupNudge onOpen={openSettings} />
 
-      {active ? (
-        <ActiveHero s={active} onOpen={() => openWorkout(active.id)} />
-      ) : todays.length ? (
+      {active && (
+        <ActiveHero
+          s={active}
+          today={today}
+          onOpen={() => openWorkout(active.id)}
+          onMoveToToday={() => updateSession(active.id, { date: today })}
+        />
+      )}
+      {todays.length > 0 && (
         <div className="space-y-2">
           <div className="text-xs font-bold tracking-wider text-accent uppercase">
-            Hôm nay đã xong 🎉
+            Hôm nay đã tập 🎉
           </div>
           {todays.map((s) => (
-            <DoneCard key={s.id} s={s} />
+            <DoneCard key={s.id} s={s} onClick={() => setEditSession(s.id)} />
           ))}
-        </div>
-      ) : day ? (
-        <Hero
-          date={today}
-          day={day}
-          onStart={() => start(day)}
-          onLog={() => setLog(day)}
-        />
-      ) : (
-        <div className="hero rounded-3xl p-5">
-          <Moon className="text-accent" />
-          <div className="mt-2 text-3xl font-extrabold">Nghỉ ngơi</div>
-          <div className="text-sub">
-            Hôm nay không có lịch. Muốn tập thì bấm bên dưới.
+          <div className="text-center text-[11px] text-mute">
+            Bấm vào buổi để sửa tên, số liệu, bài/set
           </div>
         </div>
       )}
+      {!active &&
+        !todays.length &&
+        (day && day.type !== "rest" ? (
+          <Hero
+            date={today}
+            day={day}
+            overridden={isOverridden(plan, today)}
+            onStart={() => start(day)}
+            onLog={() => setLog(day)}
+            onEdit={() => setEditDay(today)}
+          />
+        ) : (
+          <div className="hero rounded-3xl p-5">
+            <div className="flex items-start justify-between">
+              <Moon className="text-accent" />
+              <EditBtn onClick={() => setEditDay(today)} />
+            </div>
+            <div className="mt-2 text-3xl font-extrabold">
+              {day?.title && day.title !== "Nghỉ" ? day.title : "Nghỉ ngơi"}
+            </div>
+            <div className="text-sub">
+              Hôm nay không có lịch tập. Muốn tập thì bấm bên dưới.
+            </div>
+          </div>
+        ))}
 
       {!active &&
         day?.type === "strength" &&
@@ -131,7 +158,7 @@ export function Today({
         !todays.some((s) => s.type === "run") && (
           <Card className="flex items-center gap-3">
             <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-run-soft text-run">
-              <Footprints size={20} />
+              <TYPE_META.run.Icon size={22} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-xs font-bold tracking-wider text-run uppercase">
@@ -159,6 +186,71 @@ export function Today({
           </Card>
         )}
 
+      {!active &&
+        day &&
+        (() => {
+          const acts = dayActivities(day);
+          const matched = matchActivities(day, todays);
+          return acts.map((a, i) =>
+            !a.extraId || matched[i]?.done ? null : (
+              <Card key={a.extraId} className="flex items-center gap-3">
+                <div
+                  className={cx(
+                    "grid size-11 shrink-0 place-items-center rounded-2xl",
+                    a.type === "run"
+                      ? "bg-run-soft"
+                      : a.type === "sport"
+                        ? "bg-sport-soft"
+                        : "bg-accent-soft",
+                  )}
+                >
+                  {(() => {
+                    const A = TYPE_META[a.type].Icon;
+                    return <A size={22} />;
+                  })()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold tracking-wider text-sub uppercase">
+                    Thêm hôm nay
+                  </div>
+                  <div className="truncate font-semibold">{a.title}</div>
+                  {a.target && (
+                    <div className="truncate text-sm text-sub">{a.target}</div>
+                  )}
+                </div>
+                <Button
+                  variant={a.type === "run" ? "run" : "primary"}
+                  className={cx(
+                    "min-h-10 shrink-0 px-3 text-sm",
+                    a.type === "sport" && "!bg-sport",
+                  )}
+                  onClick={() =>
+                    a.type === "strength"
+                      ? start({
+                          weekday: day.weekday,
+                          type: "strength",
+                          title: a.title,
+                          items: [],
+                        })
+                      : setLog({
+                          weekday: day.weekday,
+                          type: a.type,
+                          title: a.title,
+                          items: [],
+                          run:
+                            a.type === "run"
+                              ? { kind: "easy", target: a.target ?? "" }
+                              : undefined,
+                        })
+                  }
+                >
+                  {a.type === "strength" ? "Bắt đầu" : "Ghi"}
+                </Button>
+              </Card>
+            ),
+          );
+        })()}
+
       {!active && (
         <div className="flex justify-center gap-2 text-sm">
           <button
@@ -179,7 +271,7 @@ export function Today({
       {pickOther && (
         <Card>
           <div className="mb-2 text-sm text-sub">
-            Hôm nay tập theo kế hoạch của ngày:
+            Đổi buổi hôm nay thành buổi của ngày (Lịch tuần cũng đổi theo):
           </div>
           <div className="grid gap-1.5">
             {plan.days
@@ -189,8 +281,7 @@ export function Today({
                   key={d.weekday}
                   onClick={() => {
                     setPickOther(false);
-                    if (d.type === "strength") start(d);
-                    else setLog(d);
+                    setDayOverride(today, { ...d, items: [...d.items] });
                   }}
                   className="flex items-center justify-between rounded-xl bg-card2 px-3 py-2.5 text-left text-sm"
                 >
@@ -209,9 +300,19 @@ export function Today({
         </Card>
       )}
 
-      <Upcoming />
+      <Upcoming onEdit={setEditDay} />
       {log !== null && (
         <DayLogSheet open onClose={() => setLog(null)} date={today} day={log} />
+      )}
+      {editDay && (
+        <DayEditSheet date={editDay} onClose={() => setEditDay(undefined)} />
+      )}
+      {editSession && (
+        <SessionEditSheet
+          id={editSession}
+          onClose={() => setEditSession(undefined)}
+          openWorkout={openWorkout}
+        />
       )}
     </div>
   );
@@ -221,13 +322,17 @@ export function Today({
 function Hero({
   date,
   day,
+  overridden,
   onStart,
   onLog,
+  onEdit,
 }: {
   date: string;
   day: PlanDay;
+  overridden: boolean;
   onStart: () => void;
   onLog: () => void;
+  onEdit: () => void;
 }) {
   const plan = useStore((s) => s.plan);
   const ex = useStore((s) => s.ex);
@@ -279,6 +384,13 @@ function Hero({
         )}
       >
         <meta.Icon size={14} /> Buổi hôm nay
+        {overridden && (
+          <span className="rounded-full bg-card2 px-2 py-0.5 text-[10px] text-sub normal-case">
+            đã đổi riêng
+          </span>
+        )}
+        <span className="flex-1" />
+        <EditBtn onClick={onEdit} />
       </div>
       <div className="mt-1.5 text-4xl leading-[1.05] font-extrabold tracking-tight">
         {main}
@@ -385,7 +497,17 @@ function Hero({
 }
 
 /** Đang có buổi dở: tên buổi, hình cơ của buổi, tiến độ, nút Tiếp tục. */
-function ActiveHero({ s, onOpen }: { s: Session; onOpen: () => void }) {
+function ActiveHero({
+  s,
+  today,
+  onOpen,
+  onMoveToToday,
+}: {
+  s: Session;
+  today: string;
+  onOpen: () => void;
+  onMoveToToday: () => void;
+}) {
   const ex = useStore((st) => st.ex);
   const load = useMemo(
     () =>
@@ -415,6 +537,14 @@ function ActiveHero({ s, onOpen }: { s: Session; onOpen: () => void }) {
         <span className="size-2 animate-pulse rounded-full bg-accent" /> Đang
         tập
       </div>
+      {s.date !== today && (
+        <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-sport-soft px-3 py-2 text-sm text-sport">
+          <span>Buổi này đang ghi cho {formatDay(s.date)}.</span>
+          <button onClick={onMoveToToday} className="shrink-0 font-semibold">
+            Tính là hôm nay
+          </button>
+        </div>
+      )}
       <div className="mt-1.5 text-4xl leading-[1.05] font-extrabold tracking-tight">
         {main}
       </div>
@@ -464,6 +594,17 @@ function ActiveHero({ s, onOpen }: { s: Session; onOpen: () => void }) {
         <Play size={20} /> Tiếp tục buổi tập
       </Button>
     </div>
+  );
+}
+
+function EditBtn({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex items-center gap-1 rounded-full bg-card2/80 px-2.5 py-1 text-[11px] font-semibold text-sub normal-case tracking-normal"
+    >
+      <Pencil size={12} /> Sửa
+    </button>
   );
 }
 
@@ -541,7 +682,7 @@ function BackupNudge({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-function Upcoming() {
+function Upcoming({ onEdit }: { onEdit: (date: string) => void }) {
   const plan = useStore((s) => s.plan);
   const today = todayKey();
   const next = [1, 2, 3, 4]
@@ -564,11 +705,30 @@ function Upcoming() {
                   ? "bg-accent-soft text-accent"
                   : "bg-card2 text-mute";
           return (
-            <div key={d} className="w-28 shrink-0 rounded-2xl bg-card p-3">
-              <div
-                className={cx("grid size-8 place-items-center rounded-xl", bg)}
-              >
-                <meta.Icon size={16} />
+            <button
+              key={d}
+              onClick={() => onEdit(d)}
+              className="w-28 shrink-0 rounded-2xl bg-card p-3 text-left"
+            >
+              <div className="flex gap-1">
+                <div
+                  className={cx("grid size-8 place-items-center rounded-xl", bg)}
+                >
+                  <meta.Icon size={16} />
+                </div>
+                {dayActivities(day)
+                  .slice(1)
+                  .map((a, i) => {
+                    const A = TYPE_META[a.type].Icon;
+                    return (
+                      <div
+                        key={i}
+                        className="grid size-8 place-items-center rounded-xl bg-card2"
+                      >
+                        <A size={16} />
+                      </div>
+                    );
+                  })}
               </div>
               <div className="mt-2 text-[11px] text-mute">
                 {WEEKDAY_SHORT[weekdayOf(d)]} · {formatShort(d)}
@@ -576,7 +736,10 @@ function Upcoming() {
               <div className="line-clamp-2 text-sm leading-snug font-semibold">
                 {day ? splitTitle(day.title).main : "Nghỉ"}
               </div>
-            </div>
+              {isOverridden(plan, d) && (
+                <div className="mt-0.5 text-[10px] text-accent">đã đổi riêng</div>
+              )}
+            </button>
           );
         })}
       </div>

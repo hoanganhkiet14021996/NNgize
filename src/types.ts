@@ -64,6 +64,15 @@ export interface RunPlan {
   minutes?: number
 }
 
+/** Hoạt động thêm trong cùng ngày (vd. sáng tạ, tối đá banh) */
+export interface PlanExtra {
+  id: string
+  type: Exclude<DayType, 'rest'>
+  title: string
+  /** Mục tiêu ngắn, vd "40' Zone 2" */
+  target?: string
+}
+
 export interface PlanDay {
   /** 0 = Chủ nhật … 6 = Thứ 7 (giống Date.getDay) */
   weekday: number
@@ -74,6 +83,8 @@ export interface PlanDay {
   /** Việc tick nhanh (mobility, khởi động…) cho ngày chạy / đá banh / nghỉ */
   checklist?: string[]
   note?: string
+  /** Hoạt động thêm trong ngày, ngoài buổi chính */
+  extras?: PlanExtra[]
 }
 
 export interface Plan {
@@ -86,6 +97,8 @@ export interface Plan {
   /** % khối lượng giảm khi deload */
   deloadPct: number
   days: PlanDay[]
+  /** Đổi riêng cho 1 ngày cụ thể ('YYYY-MM-DD' → buổi của ngày đó). Không đụng lịch lặp hằng tuần. */
+  overrides?: Record<string, PlanDay>
   notes?: string[]
 }
 

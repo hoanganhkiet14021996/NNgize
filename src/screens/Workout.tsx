@@ -28,6 +28,7 @@ import {
   cx,
 } from "../components/ui";
 import { formatClock, formatDay, formatDuration } from "../lib/date";
+import { fmtNum } from "../lib/format";
 import { beep, keepAwake, unlockAudio, vibrate } from "../lib/device";
 import {
   isDeload,
@@ -760,6 +761,30 @@ function FinishSheet({
       dismissOnBackdrop={false}
     >
       <div className="space-y-4">
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          <label className="block">
+            <span className="mb-1 block text-[11px] text-mute">Tên buổi</span>
+            <input
+              value={session.title}
+              onChange={(e) =>
+                s.updateSession(session.id, { title: e.target.value })
+              }
+              className="h-11 w-full rounded-xl border border-line bg-bg px-3 outline-none focus:border-accent"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11px] text-mute">Ngày</span>
+            <input
+              type="date"
+              value={session.date}
+              onChange={(e) =>
+                e.target.value &&
+                s.updateSession(session.id, { date: e.target.value })
+              }
+              className="h-11 rounded-xl border border-line bg-bg px-2 text-sm outline-none focus:border-accent"
+            />
+          </label>
+        </div>
         <div className="grid grid-cols-3 gap-2 text-center">
           <Stat
             k="Thời gian"
@@ -768,7 +793,7 @@ function FinishSheet({
           <Stat k="Set xong" v={String(doneSets)} />
           <Stat
             k="Khối lượng"
-            v={`${Math.round(tonnage).toLocaleString("vi")}kg`}
+            v={`${fmtNum(Math.round(tonnage))}kg`}
           />
         </div>
         {prs.length > 0 && (

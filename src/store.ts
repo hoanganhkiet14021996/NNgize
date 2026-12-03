@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { findExercise } from './data/exercises'
 import { samplePlan } from './data/samplePlan'
-import { mondayOf, todayKey } from './lib/date'
+import { mondayOf, todayKey, weekdayOf } from './lib/date'
 import { uid } from './lib/ids'
 import { isDeload, lastPerformance, prefillSets, suggest, targetSets } from './lib/training'
 import type { Exercise, Plan, PlanDay, RunLog, Session, SessionStatus, SetLog, Settings } from './types'
@@ -43,6 +43,10 @@ interface Actions {
   stopRest: () => void
   setPlan: (plan: Plan) => void
   updatePlanDay: (weekday: number, patch: Partial<PlanDay>) => void
+  /** Đổi buổi chỉ cho 1 ngày (undefined = về lịch hằng tuần) */
+  setDayOverride: (date: string, day?: PlanDay) => void
+  /** Mở lại buổi đã lưu để sửa bài/set (thành 'active') */
+  reopenSession: (id: string) => boolean
   addCustomExercise: (e: Omit<Exercise, 'id' | 'custom'>) => string
   setSettings: (patch: Partial<Settings>) => void
   importAll: (data: Pick<State, 'plan' | 'sessions' | 'customExercises'>) => void
@@ -113,7 +117,7 @@ export const useStore = create<State & Actions>()(
             sessions: mapSession(get().sessions, id, (s) => {
               // Bỏ set chưa tick, bỏ bài không có set nào
               const entries = s.entries.map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) })).filter((e) => e.sets.length)
-              return { ...s, ...patch, entries, status: 'done', endedAt: Date.now() }
+              return { ...s, ...patch, entries, status: 'done', endedAt: s.endedAt ?? Date.now() }
             }),
           }),
 
@@ -188,6 +192,19 @@ export const useStore = create<State & Actions>()(
             ? plan.days.map((d) => (d.weekday === weekday ? { ...d, ...patch } : d))
             : [...plan.days, { weekday, type: 'rest' as const, title: 'Nghỉ', items: [], ...patch }]
           set({ plan: { ...plan, days } })
+        },
+        setDayOverride: (date, day) => {
+          const plan = get().plan
+          const overrides = { ...(plan.overrides ?? {}) }
+          if (day) overrides[date] = { ...day, weekday: weekdayOf(date) }
+          else delete overrides[date]
+          set({ plan: { ...plan, overrides } })
+        },
+        reopenSession: (id) => {
+          const { sessions } = get()
+          if (sessions.some((s) => s.status === 'active' && s.id !== id)) return false
+          set({ sessions: mapSession(sessions, id, (s) => ({ ...s, status: 'active' })) })
+          return true
         },
 
         addCustomExercise: (e) => {

@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { parseNum } from '../lib/format'
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(' ')
@@ -70,11 +71,11 @@ export function Sheet({ open, onClose, title, children, dismissOnBackdrop = true
   )
 }
 
-/** Ô số: cho phép gõ dở ("62," / "") mà không nhảy giá trị. */
+/** Ô số: cho phép gõ dở ("62." / "") mà không nhảy giá trị. Chấm = thập phân, phẩy = hàng nghìn. */
 export function NumInput({ value, onChange, className, placeholder, step = 'any' }: { value?: number; onChange: (v?: number) => void; className?: string; placeholder?: string; step?: string }) {
   const [text, setText] = useState(value === undefined ? '' : String(value))
   useEffect(() => {
-    const parsed = text.trim() === '' ? undefined : Number(text.replace(',', '.'))
+    const parsed = parseNum(text)
     if (parsed !== value) setText(value === undefined ? '' : String(value))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value])
@@ -89,8 +90,8 @@ export function NumInput({ value, onChange, className, placeholder, step = 'any'
         const t = e.target.value
         setText(t)
         if (t.trim() === '') return onChange(undefined)
-        const v = Number(t.replace(',', '.'))
-        if (!isNaN(v)) onChange(v)
+        const v = parseNum(t)
+        if (v !== undefined) onChange(v)
       }}
       className={cx('h-11 w-full rounded-xl border border-line bg-bg px-2 text-center tnum outline-none focus:border-accent', className)}
     />

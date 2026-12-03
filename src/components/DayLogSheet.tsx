@@ -18,6 +18,7 @@ export function DayLogSheet({ open, onClose, date, day }: { open: boolean; onClo
   const [pace, setPace] = useState('')
   const [feel, setFeel] = useState<number>()
   const [note, setNote] = useState('')
+  const [title, setTitle] = useState(day?.title ?? 'Chạy')
   const ticks = [...(day?.checklist ?? []), ...(day?.items ?? []).map((it) => `${ex(it.exerciseId)?.name ?? it.exerciseId} ${it.sets}×${it.repMax || 'max'}${it.note ? ` (${it.note})` : ''}`)]
   const [checked, setChecked] = useState<string[]>([])
 
@@ -28,7 +29,7 @@ export function DayLogSheet({ open, onClose, date, day }: { open: boolean; onClo
       date,
       day,
       type: day?.type ?? 'run',
-      title: day?.title ?? 'Chạy',
+      title: title.trim() || day?.title || 'Chạy',
       status,
       run: isRun && status !== 'skipped' ? { minutes, km, paceSec } : undefined,
       checklistDone: checked.length ? checked : undefined,
@@ -44,6 +45,10 @@ export function DayLogSheet({ open, onClose, date, day }: { open: boolean; onClo
         <div className="text-sm text-sub">
           {formatDay(date)}
           {day && isRun && <div className="mt-1 text-run">{runTargetFor(plan, day, date)}</div>}
+        </div>
+        <div>
+          <Label>Tên buổi</Label>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} className="h-11 w-full rounded-xl border border-line bg-bg px-3 outline-none focus:border-accent" />
         </div>
         <div className="grid grid-cols-3 gap-2">
           {(

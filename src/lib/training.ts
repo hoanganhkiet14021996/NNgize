@@ -1,5 +1,5 @@
 // Toàn bộ phép tính tập luyện (thuần, có test). Component không tự tính lại.
-import type { Exercise, Muscle, Plan, PlanDay, PlanItem, Session, SessionEntry, SetLog } from '../types'
+import type { DayType, Exercise, Muscle, Plan, PlanDay, PlanItem, Session, SessionEntry, SetLog } from '../types'
 import { addDays, diffDays, mondayOf, weekdayOf } from './date'
 
 // ── Chu kỳ & deload ─────────────────────────────────────────────
@@ -26,9 +26,48 @@ export function deloadSets(sets: number, pct: number): number {
   return Math.max(1, Math.round(sets * (1 - pct / 100)))
 }
 
+/** Buổi kế hoạch của 1 ngày: ưu tiên bản đã đổi riêng cho ngày đó, không thì lịch hằng tuần. */
 export function planDayFor(plan: Plan, date: string): PlanDay | undefined {
+  return plan.overrides?.[date] ?? weeklyDay(plan, date)
+}
+
+/** Buổi theo lịch lặp hằng tuần (bỏ qua đổi riêng). */
+export function weeklyDay(plan: Plan, date: string): PlanDay | undefined {
   return plan.days.find((d) => d.weekday === weekdayOf(date))
 }
+
+export interface Activity {
+  type: Exclude<DayType, 'rest'>
+  title: string
+  target?: string
+  /** id hoạt động thêm (không có = buổi chính / chạy tối) */
+  extraId?: string
+}
+
+/** Mọi hoạt động dự định trong 1 ngày: buổi chính + chạy tối (ngày tạ có run) + hoạt động thêm. */
+export function dayActivities(day?: PlanDay): Activity[] {
+  if (!day) return []
+  const out: Activity[] = []
+  if (day.type !== 'rest') out.push({ type: day.type, title: day.title })
+  if (day.type === 'strength' && day.run) out.push({ type: 'run', title: 'Chạy tối', target: day.run.target })
+  for (const x of day.extras ?? []) out.push({ type: x.type, title: x.title, target: x.target, extraId: x.id })
+  return out
+}
+
+/** Ghép hoạt động dự định với buổi đã lưu (theo loại). Buổi lưu ngoài kế hoạch được thêm vào cuối. */
+export function matchActivities(day: PlanDay | undefined, sessions: Session[]): { type: DayType; title: string; done: boolean; partial?: boolean }[] {
+  const saved = sessions.filter((s) => s.status === 'done' || s.status === 'partial')
+  const used = new Set<string>()
+  const out = dayActivities(day).map((a) => {
+    const s = saved.find((x) => !used.has(x.id) && x.type === a.type)
+    if (s) used.add(s.id)
+    return { type: a.type as DayType, title: s?.title ?? a.title, done: !!s, partial: s?.status === 'partial' }
+  })
+  for (const s of saved) if (!used.has(s.id)) out.push({ type: s.type, title: s.title, done: true, partial: s.status === 'partial' })
+  return out
+}
+
+export const isOverridden = (plan: Plan, date: string) => !!plan.overrides?.[date]
 
 export function runTargetFor(plan: Plan, day: PlanDay, date: string): string | undefined {
   if (!day.run) return undefined
@@ -293,6 +332,10 @@ export function weekSummary(days: DayStatus[], find: (id: string) => Exercise | 
     if (d.plan?.type === 'strength') sum.strengthPlanned++
     // Ngày chạy, hoặc ngày tạ có chạy tối (plan.run)
     if (d.plan?.type === 'run' || (d.plan?.type === 'strength' && d.plan.run)) sum.runPlanned++
+    for (const x of d.plan?.extras ?? []) {
+      if (x.type === 'strength') sum.strengthPlanned++
+      if (x.type === 'run') sum.runPlanned++
+    }
     for (const s of d.sessions) {
       if (s.status === 'skipped' || s.status === 'active') continue
       if (s.type === 'strength') sum.strengthDone++

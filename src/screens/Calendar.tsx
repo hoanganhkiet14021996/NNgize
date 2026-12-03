@@ -1,7 +1,9 @@
-import { Check, ChevronLeft, ChevronRight, Play, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Pencil, Play } from "lucide-react";
 import { useState } from "react";
+import { DayEditSheet } from "../components/DayEditSheet";
 import { DayLogSheet } from "../components/DayLogSheet";
-import { Button, Chip, ConfirmButton, Sheet, cx } from "../components/ui";
+import { SessionEditSheet } from "../components/SessionEditSheet";
+import { Button, Chip, Sheet, cx } from "../components/ui";
 import {
   addDays,
   formatDay,
@@ -13,11 +15,22 @@ import {
   WEEKDAY_SHORT,
   weekdayOf,
 } from "../lib/date";
-import { cycleWeek, dayStatus, hasCycle, isDeload, weekDays } from "../lib/training";
+import {
+  cycleWeek,
+  hasCycle,
+  dayStatus,
+  isDeload,
+  isOverridden,
+  matchActivities,
+  planDayFor,
+  weekDays,
+  weekSummary,
+} from "../lib/training";
 import { useStore } from "../store";
 import type { DayType } from "../types";
 import { PlanScreen } from "./PlanScreen";
-import { DoneCard, TYPE_META } from "./Today";
+import { DoneCard, groupBy, TYPE_META } from "./Today";
+import { fmtNum } from "../lib/format";
 
 const FILL: Record<Exclude<DayType, "rest">, string> = {
   strength: "var(--accent)",
@@ -39,20 +52,21 @@ const MONTHS = [
   "Tháng 12",
 ];
 
-/** Tab Lịch: lịch tháng (ô tô màu = đã tập) + Kế hoạch tuần. */
+/** Tab Lịch: "Đã tập" (lịch tháng + nhật ký buổi thực tế) · "Kế hoạch" (tuần sắp tới + lịch lặp). */
 export function Calendar({
   openWorkout,
 }: {
   openWorkout: (id: string) => void;
 }) {
-  const [view, setView] = useState<"cal" | "plan">("cal");
+  const [view, setView] = useState<"done" | "plan">("done");
+  const [open, setOpen] = useState<string>();
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 rounded-full bg-card p-1 text-sm font-semibold">
         {(
           [
-            ["cal", "Lịch tập"],
-            ["plan", "Kế hoạch tuần"],
+            ["done", "Đã tập"],
+            ["plan", "Kế hoạch"],
           ] as const
         ).map(([v, t]) => (
           <button
@@ -67,17 +81,39 @@ export function Calendar({
           </button>
         ))}
       </div>
-      {view === "cal" ? <Month openWorkout={openWorkout} /> : <PlanScreen />}
+      {view === "done" ? (
+        <>
+          <Month onOpen={setOpen} />
+          <SessionLog openWorkout={openWorkout} />
+        </>
+      ) : (
+        <>
+          <WeekTimeline onOpen={setOpen} />
+          <PlanScreen />
+        </>
+      )}
+      {open && (
+        <DaySheet
+          date={open}
+          onClose={() => setOpen(undefined)}
+          openWorkout={openWorkout}
+        />
+      )}
     </div>
   );
 }
 
-function Month({ openWorkout }: { openWorkout: (id: string) => void }) {
+function Month({ onOpen }: { onOpen: (date: string) => void }) {
   const plan = useStore((s) => s.plan);
   const sessions = useStore((s) => s.sessions);
   const today = todayKey();
   const [first, setFirst] = useState(() => today.slice(0, 8) + "01");
-  const [open, setOpen] = useState<string>();
+  const setOpen = onOpen;
+  // Chỉ tính "bỏ lỡ" từ ngày bắt đầu ghi buổi đầu tiên (trước đó chưa dùng app)
+  const firstUse = sessions.reduce<string | undefined>(
+    (a, s) => (!a || s.date < a ? s.date : a),
+    undefined,
+  );
   const f = fromKey(first);
   const next = toKey(new Date(f.getFullYear(), f.getMonth() + 1, 1));
   const prev = toKey(new Date(f.getFullYear(), f.getMonth() - 1, 1));
@@ -102,14 +138,16 @@ function Month({ openWorkout }: { openWorkout: (id: string) => void }) {
       ),
     0,
   );
-  const doneWeek = weekDays(plan, sessions, mondayOf(today), today).filter(
+  const thisWeek = weekDays(plan, sessions, mondayOf(today), today);
+  const doneWeek = thisWeek.filter(
     (d) => d.state === "done" || d.state === "partial",
   ).length;
-  const planWeek = plan.days.filter((d) => d.type !== "rest").length;
+  const planWeek = thisWeek.filter(
+    (d) => d.plan && d.plan.type !== "rest",
+  ).length;
 
   return (
     <div className="space-y-4">
-      <WeekTimeline onOpen={setOpen} />
       <div className="rounded-3xl bg-card p-4">
         <div className="mb-3 flex items-center justify-between">
           <button
@@ -150,54 +188,95 @@ function Month({ openWorkout }: { openWorkout: (id: string) => void }) {
             const s = st.sessions.find(
               (x) => x.status === "done" || x.status === "partial",
             );
-            const type = (s?.type ?? st.plan?.type) as DayType | undefined;
-            const filled = !!s && type && type !== "rest";
-            const planned =
-              !s &&
-              type &&
-              type !== "rest" &&
-              (st.state === "planned" || st.state === "missed");
+            const type: DayType = s?.type ?? st.plan?.type ?? "rest";
+            const acts = matchActivities(st.plan, st.sessions);
+            const done = !!s;
+            const missed =
+              st.state === "skipped" ||
+              (st.state === "missed" && !!firstUse && d >= firstUse);
+            const emoji = acts.length
+              ? acts
+              : [{ type: "rest" as DayType, title: "Nghỉ", done: false }];
+            const esize = emoji.length > 2 ? 12 : emoji.length > 1 ? 15 : 19;
             return (
               <button
                 key={d}
                 onClick={() => setOpen(d)}
                 className={cx(
-                  "relative grid aspect-square place-items-center rounded-xl text-sm font-semibold tnum",
+                  "relative flex aspect-square flex-col items-center justify-center gap-1 rounded-xl tnum",
+                  !done && "bg-card2",
                   out && "opacity-30",
-                  !filled && "bg-card2 text-sub",
                   d === today && "ring-2 ring-accent",
                 )}
                 style={
-                  filled
+                  done
                     ? {
-                        background: FILL[type as keyof typeof FILL],
+                        background:
+                          type === "rest" ? "var(--accent)" : FILL[type],
                         color: "var(--on-accent)",
-                        opacity: s?.status === "partial" ? 0.65 : out ? 0.3 : 1,
+                        opacity:
+                          s?.status === "partial" ? 0.7 : out ? 0.3 : 1,
                       }
                     : undefined
                 }
               >
-                {Number(d.slice(8))}
-                {planned && (
-                  <span
-                    className="absolute bottom-1 size-1.5 rounded-full"
-                    style={{
-                      background:
-                        st.state === "missed"
-                          ? "var(--bad)"
-                          : FILL[type as keyof typeof FILL],
-                    }}
-                  />
+                <span
+                  className={cx(
+                    "text-base leading-none font-extrabold",
+                    !done && "text-sub",
+                  )}
+                >
+                  {Number(d.slice(8))}
+                </span>
+                <span className="flex items-center gap-px leading-none">
+                  {emoji.map((a, i) => {
+                    const Icon = TYPE_META[a.type].Icon;
+                    return (
+                      <Icon
+                        key={i}
+                        size={esize}
+                        style={
+                          a.done
+                            ? undefined
+                            : {
+                                filter: "grayscale(1)",
+                                opacity: missed ? 0.75 : 0.6,
+                              }
+                        }
+                      />
+                    );
+                  })}
+                </span>
+                {missed && (
+                  <span className="absolute top-0.5 right-1 text-[9px] font-bold text-bad">
+                    ✕
+                  </span>
                 )}
               </button>
             );
           })}
         </div>
-        <div className="mt-3 flex justify-center gap-4 text-[11px] text-sub">
-          <Legend c="var(--accent)" t="Tạ" />
-          <Legend c="var(--run)" t="Chạy" />
-          <Legend c="var(--sport)" t="Bóng" />
-          <Legend c="var(--bad)" t="Bỏ lỡ" dot />
+        <div className="mt-3 space-y-1.5 text-[11px] text-sub">
+          <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
+            {(["strength", "run", "sport", "rest"] as const).map((t) => {
+              const M = TYPE_META[t];
+              return (
+                <span key={t} className="flex items-center gap-1">
+                  <M.Icon size={13} /> {t === "sport" ? "Đá banh" : M.label}
+                </span>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-mute">
+            <span className="flex items-center gap-1">
+              <span className="size-2.5 rounded bg-accent" /> Ô màu = đã tập
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="size-2.5 rounded bg-card2 ring-1 ring-line" /> Ô
+              xám = dự định
+            </span>
+            <span className="text-bad">✕ bỏ lỡ</span>
+          </div>
         </div>
       </div>
 
@@ -206,14 +285,6 @@ function Month({ openWorkout }: { openWorkout: (id: string) => void }) {
         <Tile v={runMin ? `${runMin}'` : "–"} k="chạy tháng này" />
         <Tile v={String(sets)} k="set tạ tháng này" />
       </div>
-
-      {open && (
-        <DaySheet
-          date={open}
-          onClose={() => setOpen(undefined)}
-          openWorkout={openWorkout}
-        />
-      )}
     </div>
   );
 }
@@ -351,6 +422,26 @@ function WeekTimeline({ onOpen }: { onOpen: (date: string) => void }) {
                   <div className="truncate text-sm font-semibold">
                     {s?.title ?? d.plan?.title ?? "Nghỉ"}
                   </div>
+                  {matchActivities(d.plan, d.sessions)
+                    .slice(1)
+                    .map((a, i) => {
+                      const A = TYPE_META[a.type].Icon;
+                      return (
+                        <div
+                          key={i}
+                          className={cx(
+                            "flex items-center gap-1 truncate text-xs",
+                            a.done ? "font-semibold text-ink" : "text-sub",
+                          )}
+                        >
+                          + <A size={12} /> {a.title}
+                          {a.done && " ✓"}
+                        </div>
+                      );
+                    })}
+                  {!s && isOverridden(plan, d.date) && (
+                    <div className="text-[10px] text-accent">đã đổi riêng</div>
+                  )}
                 </div>
                 {info && (
                   <div
@@ -375,15 +466,128 @@ function WeekTimeline({ onOpen }: { onOpen: (date: string) => void }) {
   );
 }
 
-function Legend({ c, t, dot }: { c: string; t: string; dot?: boolean }) {
+/** Nhật ký: mọi buổi đã lưu (thực tế), mới nhất trước, gom theo tuần + tổng tuần. */
+function SessionLog({ openWorkout }: { openWorkout: (id: string) => void }) {
+  const plan = useStore((s) => s.plan);
+  const sessions = useStore((s) => s.sessions);
+  const ex = useStore((s) => s.ex);
+  const [filter, setFilter] = useState<"all" | "strength" | "run">("all");
+  const [weeksShown, setWeeksShown] = useState(6);
+  const [edit, setEdit] = useState<string>();
+  const today = todayKey();
+
+  const saved = sessions
+    .filter((s) => s.status !== "active")
+    .filter((s) =>
+      filter === "all"
+        ? true
+        : filter === "strength"
+          ? s.type === "strength"
+          : s.type === "run" || s.type === "sport",
+    )
+    .sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) || (b.startedAt ?? 0) - (a.startedAt ?? 0),
+    );
+  const weeks = Object.entries(groupBy(saved, (s) => mondayOf(s.date))).sort(
+    (a, b) => b[0].localeCompare(a[0]),
+  );
+
   return (
-    <span className="flex items-center gap-1">
-      <span
-        className={dot ? "size-1.5 rounded-full" : "size-2.5 rounded"}
-        style={{ background: c }}
-      />
-      {t}
-    </span>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-xl font-extrabold">Nhật ký</div>
+        <div className="flex gap-1 text-xs font-semibold">
+          {(
+            [
+              ["all", "Tất cả"],
+              ["strength", "Tạ"],
+              ["run", "Chạy/bóng"],
+            ] as const
+          ).map(([v, t]) => (
+            <button
+              key={v}
+              onClick={() => setFilter(v)}
+              className={cx(
+                "h-8 rounded-full px-3",
+                filter === v ? "bg-accent text-on-accent" : "bg-card text-sub",
+              )}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {weeks.length === 0 && (
+        <div className="rounded-2xl bg-card p-4 text-center text-sm text-sub">
+          Chưa có buổi nào được lưu. Tập xong bấm “Lưu buổi tập”, hoặc bấm 1
+          ngày ở lịch trên để ghi bù buổi cũ.
+        </div>
+      )}
+
+      {weeks.slice(0, weeksShown).map(([mon, list]) => {
+        const sum = weekSummary(weekDays(plan, list, mon, today), ex);
+        const done = list.filter((s) => s.status !== "skipped");
+        const bits = [
+          `${done.length} buổi`,
+          sum.totalSets ? `${sum.totalSets} set` : "",
+          sum.tonnage ? `${fmtNum(Math.round(sum.tonnage))} kg` : "",
+          sum.runMinutes ? `chạy ${sum.runMinutes}'` : "",
+          sum.runKm ? `${fmtNum(sum.runKm)} km` : "",
+        ].filter(Boolean);
+        return (
+          <div key={mon} className="space-y-2">
+            <div className="flex items-baseline justify-between gap-2 border-b border-line pb-1">
+              <div className="text-sm font-bold">
+                {mon === mondayOf(today)
+                  ? "Tuần này"
+                  : `${formatShort(mon)} – ${formatShort(addDays(mon, 6))}`}
+                {hasCycle(plan) && mon >= mondayOf(plan.cycleStart) && (
+                  <span className="ml-1.5 text-[11px] font-normal text-mute">
+                    tuần {cycleWeek(plan, mon)}/{plan.cycleWeeks}
+                    {isDeload(plan, mon) ? " · deload" : ""}
+                  </span>
+                )}
+              </div>
+              <div className="text-right text-[11px] text-sub tnum">
+                {bits.join(" · ")}
+              </div>
+            </div>
+            {list.map((s) => (
+              <div key={s.id} className="flex gap-2">
+                <div className="w-10 shrink-0 pt-3 text-center">
+                  <div className="text-[11px] font-semibold text-mute">
+                    {WEEKDAY_SHORT[weekdayOf(s.date)]}
+                  </div>
+                  <div className="text-xs font-bold tnum">
+                    {formatShort(s.date)}
+                  </div>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <DoneCard s={s} onClick={() => setEdit(s.id)} />
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      })}
+      {weeks.length > weeksShown && (
+        <Button
+          className="w-full"
+          onClick={() => setWeeksShown(weeksShown + 6)}
+        >
+          Xem thêm tuần cũ hơn
+        </Button>
+      )}
+      {edit && (
+        <SessionEditSheet
+          id={edit}
+          onClose={() => setEdit(undefined)}
+          openWorkout={openWorkout}
+        />
+      )}
+    </div>
   );
 }
 
@@ -409,42 +613,51 @@ export function DaySheet({
   const all = useStore((s) => s.sessions);
   const sessions = all.filter((x) => x.date === date);
   const startStrength = useStore((s) => s.startStrength);
-  const deleteSession = useStore((s) => s.deleteSession);
-  const day = plan.days.find((d) => d.weekday === weekdayOf(date));
+  const day = planDayFor(plan, date);
   const [log, setLog] = useState(false);
+  const [editDay, setEditDay] = useState(false);
+  const [editSession, setEditSession] = useState<string>();
   return (
     <Sheet open onClose={onClose} title={formatDay(date)}>
       <div className="space-y-3">
-        {day && (
-          <div className="text-sm text-sub">
-            Kế hoạch: <span className="text-ink">{day.title}</span>{" "}
-            <Chip tone={TYPE_META[day.type].tone}>
-              {TYPE_META[day.type].label}
-            </Chip>
-          </div>
-        )}
-        {sessions.map((s) => (
-          <div key={s.id} className="space-y-1.5">
-            <DoneCard
-              s={s}
-              onClick={
-                s.status === "active"
-                  ? () => (onClose(), openWorkout(s.id))
-                  : undefined
-              }
-            />
-            {s.status !== "active" && (
-              <ConfirmButton
-                variant="ghost"
-                className="w-full text-bad"
-                confirmText="Bấm lần nữa để xoá"
-                onConfirm={() => deleteSession(s.id)}
-              >
-                <Trash2 size={14} /> Xoá buổi này
-              </ConfirmButton>
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-card2 px-3 py-2.5 text-sm">
+          <div className="min-w-0 text-sub">
+            Kế hoạch:{" "}
+            <span className="font-semibold text-ink">
+              {day?.title || "Nghỉ"}
+            </span>{" "}
+            {day && (
+              <Chip tone={TYPE_META[day.type].tone}>
+                {TYPE_META[day.type].label}
+              </Chip>
+            )}
+            {isOverridden(plan, date) && (
+              <span className="ml-1 text-[11px] text-accent">đã đổi riêng</span>
             )}
           </div>
+          <button
+            onClick={() => setEditDay(true)}
+            className="flex shrink-0 items-center gap-1 rounded-full bg-card px-2.5 py-1 text-xs font-semibold text-sub"
+          >
+            <Pencil size={12} /> Sửa
+          </button>
+        </div>
+        {sessions.map((s) => (
+          <DoneCard
+            key={s.id}
+            s={s}
+            onClick={() =>
+              s.status === "active"
+                ? (onClose(), openWorkout(s.id))
+                : setEditSession(s.id)
+            }
+          />
         ))}
+        {sessions.some((s) => s.status !== "active") && (
+          <div className="text-center text-[11px] text-mute">
+            Bấm vào buổi để sửa hoặc xoá
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <Button
             variant={day?.type === "strength" ? "primary" : "soft"}
@@ -471,7 +684,7 @@ export function DaySheet({
           onClose={() => setLog(false)}
           date={date}
           day={
-            day && day.type !== "strength"
+            day && day.type !== "strength" && day.type !== "rest"
               ? day
               : {
                   weekday: weekdayOf(date),
@@ -481,6 +694,16 @@ export function DaySheet({
                   run: { kind: "easy", target: "" },
                 }
           }
+        />
+      )}
+      {editDay && (
+        <DayEditSheet date={date} onClose={() => setEditDay(false)} />
+      )}
+      {editSession && (
+        <SessionEditSheet
+          id={editSession}
+          onClose={() => setEditSession(undefined)}
+          openWorkout={(id) => (onClose(), openWorkout(id))}
         />
       )}
     </Sheet>

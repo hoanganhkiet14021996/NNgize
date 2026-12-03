@@ -3,7 +3,7 @@ import { findExercise } from '../data/exercises'
 import { samplePlan } from '../data/samplePlan'
 import type { Session } from '../types'
 import { mondayOf, parsePace } from './date'
-import { cycleWeek, deloadSets, e1rm, estimateMinutes, muscleLoad, exerciseHistory, isDeload, lastPerformance, records, sessionPRs, suggest, weekDays, weekSummary } from './training'
+import { cycleWeek, deloadSets, e1rm, estimateMinutes, muscleLoad, exerciseHistory, isDeload, lastPerformance, planDayFor, dayActivities, matchActivities, records, sessionPRs, suggest, weekDays, weekSummary } from './training'
 
 const bench = findExercise('bench_press')!
 const pushup = findExercise('push_up')!
@@ -117,5 +117,27 @@ describe('muscleLoad & estimateMinutes', () => {
     const plan = samplePlan('2026-11-30')
     const day = plan.days.find((d) => d.type === 'strength')!
     expect(estimateMinutes(plan, day, '2026-11-30', find)).toBeGreaterThan(10)
+  })
+})
+
+describe('đổi riêng 1 ngày', () => {
+  test('ngày có override dùng buổi đổi riêng, các tuần khác vẫn theo lịch', () => {
+    const plan = samplePlan('2026-11-30')
+    const thu = planDayFor(plan, '2026-12-03')!
+    const other = plan.days.find((d) => d.type === 'run')!
+    const p2 = { ...plan, overrides: { '2026-12-03': { ...other, weekday: 4, title: 'Push đổi tên' } } }
+    expect(planDayFor(p2, '2026-12-03')!.title).toBe('Push đổi tên')
+    expect(planDayFor(p2, '2026-12-10')!.title).toBe(thu.title)
+    expect(weekDays(p2, [], '2026-11-30', '2026-12-03')[3].plan!.title).toBe('Push đổi tên')
+  })
+})
+
+describe('nhiều hoạt động 1 ngày', () => {
+  test('sáng tạ + tối đá banh: ghép với buổi đã lưu theo loại', () => {
+    const day = { weekday: 4, type: 'strength' as const, title: 'Push', items: [], extras: [{ id: 'x', type: 'sport' as const, title: 'Đá banh' }] }
+    expect(dayActivities(day).map((a) => a.type)).toEqual(['strength', 'sport'])
+    const m = matchActivities(day, [{ ...sess('1', '2026-12-03', [[60, 8]]), type: 'sport', title: 'Đá banh tối' }])
+    expect(m.map((a) => [a.type, a.done])).toEqual([['strength', false], ['sport', true]])
+    expect(m[1].title).toBe('Đá banh tối')
   })
 })

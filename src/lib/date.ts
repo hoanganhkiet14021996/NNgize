@@ -1,5 +1,7 @@
 // Ngày dạng 'YYYY-MM-DD' theo GIỜ ĐỊA PHƯƠNG. Không dùng toISOString (lệch ngày ở VN, UTC+7).
 
+import { parseNum } from './format'
+
 const pad = (n: number) => String(n).padStart(2, '0')
 
 export function toKey(d: Date): string {
@@ -73,6 +75,6 @@ export function parsePace(text: string): number | undefined {
     if (isNaN(m) || isNaN(s)) return undefined
     return m * 60 + s
   }
-  const v = Number(t.replace(',', '.'))
+  const v = parseNum(t) ?? NaN
   return isNaN(v) ? undefined : Math.round(v * 60)
 }

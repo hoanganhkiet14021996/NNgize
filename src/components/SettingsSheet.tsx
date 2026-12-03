@@ -124,9 +124,7 @@ export function SettingsSheet({
                     )}
                   >
                     {v
-                      ? v % 60
-                        ? `${v / 60}'`.replace(".", ",")
-                        : `${v / 60}'`
+                      ? `${v / 60}'`
                       : "Theo bài"}
                   </button>
                 ))}
@@ -208,7 +206,7 @@ export function SettingsSheet({
           />
           <p className="mt-1.5 text-xs text-mute">
             {s.settings.lastBackupAt
-              ? `Sao lưu gần nhất: ${new Date(s.settings.lastBackupAt).toLocaleDateString("vi")}. `
+              ? `Sao lưu gần nhất: ${new Date(s.settings.lastBackupAt).toLocaleDateString("vi-VN")}. `
               : "Chưa sao lưu lần nào. "}
             Chưa có đăng nhập / đồng bộ: dữ liệu chỉ nằm trong trình duyệt này.
             Đăng nhập + Supabase sẽ thêm sau.
