@@ -810,7 +810,7 @@ function FinishSheet({
           onClick={() => (
             s.finishSession(session.id, {
               feel,
-                            note: note.trim() || undefined,
+              note: note.trim() || undefined,
             }),
             onDone()
           )}
