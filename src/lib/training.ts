@@ -12,6 +12,11 @@ export function cycleWeek(plan: Plan, date: string): number {
   return (Math.floor(d / 7) % plan.cycleWeeks) + 1
 }
 
+/** Có dùng chu kỳ giảm tải (deload) không. Mặc định tắt (deloadWeek = 0). */
+export function hasCycle(plan: Plan): boolean {
+  return plan.deloadWeek > 0
+}
+
 export function isDeload(plan: Plan, date: string): boolean {
   return plan.deloadWeek > 0 && cycleWeek(plan, date) === plan.deloadWeek
 }

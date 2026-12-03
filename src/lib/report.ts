@@ -2,7 +2,7 @@
 import { MUSCLE_LABEL } from '../data/exercises'
 import type { Exercise, Muscle, Plan, Session } from '../types'
 import { addDays, formatDay, formatPace, mondayOf, WEEKDAY_LONG, weekdayOf } from './date'
-import { cycleWeek, exerciseHistory, isDeload, records, weekDays, weekSummary, workingSets } from './training'
+import { cycleWeek, exerciseHistory, hasCycle, isDeload, records, weekDays, weekSummary, workingSets } from './training'
 
 export function buildReport(plan: Plan, sessions: Session[], find: (id: string) => Exercise | undefined, today: string, weeks = 4): string {
   const L: string[] = []
@@ -10,7 +10,7 @@ export function buildReport(plan: Plan, sessions: Session[], find: (id: string) 
   L.push(`# Báo cáo tập luyện NNgize (${weeks} tuần, tới ${today})`)
   L.push('')
   L.push('## Kế hoạch hiện tại')
-  L.push(`- ${plan.name}. Chu kỳ ${plan.cycleWeeks} tuần, deload tuần ${plan.deloadWeek || 'không'} (giảm ${plan.deloadPct}% set). Hôm nay đang ở tuần ${cycleWeek(plan, today)}.`)
+  L.push(`- ${plan.name}.${hasCycle(plan) ? ` Chu kỳ ${plan.cycleWeeks} tuần, deload tuần ${plan.deloadWeek} (giảm ${plan.deloadPct}% set). Hôm nay đang ở tuần ${cycleWeek(plan, today)}.` : ' Không tập theo chu kỳ (lặp lại mỗi tuần, không có tuần deload).'}`)
   for (const d of [...plan.days].sort((a, b) => ((a.weekday + 6) % 7) - ((b.weekday + 6) % 7))) {
     const items = d.items.map((i) => `${find(i.exerciseId)?.name ?? i.exerciseId} ${i.sets}×${i.repMax ? (i.repMin === i.repMax ? i.repMin : `${i.repMin}-${i.repMax}`) : 'max'}`).join(', ')
     L.push(`- ${WEEKDAY_LONG[d.weekday]}: ${d.title}${d.run ? ` — ${d.run.target}` : ''}${items ? ` — ${items}` : ''}`)
@@ -25,7 +25,7 @@ export function buildReport(plan: Plan, sessions: Session[], find: (id: string) 
     const s = weekSummary(days, find)
     const top = (Object.entries(s.muscleSets) as [Muscle, number][]).sort((a, b) => b[1] - a[1]).map(([m, n]) => `${MUSCLE_LABEL[m]} ${Math.round(n * 10) / 10}`).join(', ')
     const pains = days.flatMap((d) => d.sessions).map((x) => x.pain).filter((x): x is number => x !== undefined)
-    L.push(`- Tuần ${mon} (chu kỳ tuần ${cycleWeek(plan, mon)}${isDeload(plan, mon) ? ', DELOAD' : ''}): tạ ${s.strengthDone}/${s.strengthPlanned}, chạy ${s.runDone}/${s.runPlanned} (${s.runMinutes}'${s.runKm ? `, ${s.runKm}km` : ''}), ${s.totalSets} set, ${Math.round(s.tonnage)}kg tổng${pains.length ? `, đau háng TB ${(pains.reduce((a, b) => a + b, 0) / pains.length).toFixed(1)}/10 (max ${Math.max(...pains)})` : ''}`)
+    L.push(`- Tuần ${mon} ${hasCycle(plan) ? ` (chu kỳ tuần ${cycleWeek(plan, mon)}${isDeload(plan, mon) ? ', DELOAD' : ''})` : ''}: tạ ${s.strengthDone}/${s.strengthPlanned}, chạy ${s.runDone}/${s.runPlanned} (${s.runMinutes}'${s.runKm ? `, ${s.runKm}km` : ''}), ${s.totalSets} set, ${Math.round(s.tonnage)}kg tổng${pains.length ? `, đau háng TB ${(pains.reduce((a, b) => a + b, 0) / pains.length).toFixed(1)}/10 (max ${Math.max(...pains)})` : ''}`)
     if (top) L.push(`  - Set theo nhóm cơ: ${top}`)
     const missed = days.filter((d) => d.state === 'missed' || d.state === 'skipped').map((d) => `${WEEKDAY_LONG[weekdayOf(d.date)]} ${d.plan?.title ?? ''}`.trim())
     if (missed.length) missed.forEach((m) => L.push(`  - Bỏ/chưa ghi: ${m}`))

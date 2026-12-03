@@ -18,7 +18,7 @@ import {
   WEEKDAY_LONG,
 } from "../lib/date";
 import { uid } from "../lib/ids";
-import { cycleWeek } from "../lib/training";
+import { cycleWeek, hasCycle } from "../lib/training";
 import { defaultPlan, useStore } from "../store";
 import type { DayType, PlanDay, PlanItem } from "../types";
 import { TYPE_META } from "./Today";
@@ -36,53 +36,64 @@ export function PlanScreen() {
         <div className="text-sm text-sub">{plan.name}</div>
       </header>
 
-      <Card className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="font-semibold">Chu kỳ</div>
-          <Chip tone="accent">
-            Đang ở tuần {cycleWeek(plan, today)}/{plan.cycleWeeks}
-          </Chip>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          <Num
-            label="Số tuần"
-            value={plan.cycleWeeks}
-            onChange={(v) =>
-              v && setPlan({ ...plan, cycleWeeks: Math.max(1, Math.round(v)) })
-            }
-          />
-          <Num
-            label="Tuần deload"
-            value={plan.deloadWeek}
-            onChange={(v) =>
-              setPlan({ ...plan, deloadWeek: Math.max(0, Math.round(v ?? 0)) })
-            }
-          />
-          <Num
-            label="Giảm %"
-            value={plan.deloadPct}
-            onChange={(v) =>
-              setPlan({ ...plan, deloadPct: Math.min(90, Math.max(0, v ?? 0)) })
-            }
-          />
-        </div>
-        <div className="flex items-center justify-between gap-2 text-sm">
-          <span className="text-sub">
-            Tuần 1 bắt đầu: {formatShort(mondayOf(plan.cycleStart))}
-          </span>
-          <Button
-            className="min-h-9 text-xs"
-            onClick={() => setPlan({ ...plan, cycleStart: mondayOf(today) })}
-          >
-            Đặt tuần này = tuần 1
-          </Button>
-        </div>
-        {plan.notes?.map((n) => (
-          <div key={n} className="text-xs text-mute">
-            • {n}
+      {hasCycle(plan) && (
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="font-semibold">Chu kỳ</div>
+            <Chip tone="accent">
+              Đang ở tuần {cycleWeek(plan, today)}/{plan.cycleWeeks}
+            </Chip>
           </div>
-        ))}
-      </Card>
+          <div className="grid grid-cols-3 gap-2">
+            <Num
+              label="Số tuần"
+              value={plan.cycleWeeks}
+              onChange={(v) =>
+                v && setPlan({ ...plan, cycleWeeks: Math.max(1, Math.round(v)) })
+              }
+            />
+            <Num
+              label="Tuần deload"
+              value={plan.deloadWeek}
+              onChange={(v) =>
+                setPlan({ ...plan, deloadWeek: Math.max(0, Math.round(v ?? 0)) })
+              }
+            />
+            <Num
+              label="Giảm %"
+              value={plan.deloadPct}
+              onChange={(v) =>
+                setPlan({ ...plan, deloadPct: Math.min(90, Math.max(0, v ?? 0)) })
+              }
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <span className="text-sub">
+              Tuần 1 bắt đầu: {formatShort(mondayOf(plan.cycleStart))}
+            </span>
+            <Button
+              className="min-h-9 text-xs"
+              onClick={() => setPlan({ ...plan, cycleStart: mondayOf(today) })}
+            >
+              Đặt tuần này = tuần 1
+            </Button>
+          </div>
+          {plan.notes?.map((n) => (
+            <div key={n} className="text-xs text-mute">
+              • {n}
+            </div>
+          ))}
+        </Card>
+      )}
+      {!hasCycle(plan) && !!plan.notes?.length && (
+        <Card className="space-y-1">
+          {plan.notes?.map((n) => (
+            <div key={n} className="text-xs text-mute">
+              • {n}
+            </div>
+          ))}
+        </Card>
+      )}
 
       <div className="space-y-2">
         {WEEK_ORDER.map((wd) => {

@@ -20,7 +20,7 @@ const sess = (id: string, date: string, sets: [number, number][], ex = 'bench_pr
 })
 
 describe('chu kỳ', () => {
-  const plan = samplePlan('2026-11-30') // Thứ 2
+  const plan = { ...samplePlan('2026-11-30'), deloadWeek: 4 } // Thứ 2; bật chu kỳ để thử
   test('tuần 1..4 rồi quay lại', () => {
     expect(cycleWeek(plan, '2026-11-30')).toBe(1)
     expect(cycleWeek(plan, '2026-12-06')).toBe(1) // CN cùng tuần

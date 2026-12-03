@@ -25,6 +25,7 @@ import {
 } from "../lib/date";
 import {
   cycleWeek,
+  hasCycle,
   estimateMinutes,
   isDeload,
   muscleLoad,
@@ -78,10 +79,12 @@ export function Today({
       <header className="flex items-center justify-between">
         <div className="text-sm text-sub">{formatDay(today)}</div>
         <div className="flex items-center gap-2">
-          <Chip tone={deload ? "run" : "mute"}>
-            Tuần {week}/{plan.cycleWeeks}
-            {deload ? " · Deload" : ""}
-          </Chip>
+          {hasCycle(plan) && (
+            <Chip tone={deload ? "run" : "mute"}>
+              Tuần {week}/{plan.cycleWeeks}
+              {deload ? " · Deload" : ""}
+            </Chip>
+          )}
           <button
             onClick={openSettings}
             className="grid size-9 place-items-center rounded-full bg-card text-sub"

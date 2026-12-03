@@ -13,7 +13,7 @@ import {
   WEEKDAY_SHORT,
   weekdayOf,
 } from "../lib/date";
-import { cycleWeek, dayStatus, isDeload, weekDays } from "../lib/training";
+import { cycleWeek, dayStatus, hasCycle, isDeload, weekDays } from "../lib/training";
 import { useStore } from "../store";
 import type { DayType } from "../types";
 import { PlanScreen } from "./PlanScreen";
@@ -123,10 +123,12 @@ function Month({ openWorkout }: { openWorkout: (id: string) => void }) {
             <div className="text-lg font-extrabold">
               {MONTHS[f.getMonth()]} {f.getFullYear()}
             </div>
-            <div className="text-xs text-mute">
-              Tuần {cycleWeek(plan, today)}/{plan.cycleWeeks} chu kỳ
-              {isDeload(plan, today) ? " · Deload" : ""}
-            </div>
+            {hasCycle(plan) && (
+              <div className="text-xs text-mute">
+                Tuần {cycleWeek(plan, today)}/{plan.cycleWeeks} chu kỳ
+                {isDeload(plan, today) ? " · Deload" : ""}
+              </div>
+            )}
           </div>
           <button
             onClick={() => setFirst(next)}
@@ -245,8 +247,8 @@ function WeekTimeline({ onOpen }: { onOpen: (date: string) => void }) {
               : `${formatShort(monday)} – ${formatShort(addDays(monday, 6))}`}
           </div>
           <div className="text-xs text-mute">
-            Tuần {cycleWeek(plan, monday)}/{plan.cycleWeeks} chu kỳ
-            {isDeload(plan, monday) ? " · Deload" : ""}
+            {hasCycle(plan) &&
+              `Tuần ${cycleWeek(plan, monday)}/${plan.cycleWeeks} chu kỳ${isDeload(plan, monday) ? " · Deload" : ""}`}
             {!isThis && (
               <button
                 className="ml-2 text-accent"

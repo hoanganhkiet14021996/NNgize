@@ -203,7 +203,13 @@ export const useStore = create<State & Actions>()(
     },
     {
       name: 'nngize.v1',
-      version: 1,
+      version: 2,
+      // v2: bỏ chu kỳ giảm tải mặc định (người dùng không tập theo chu kỳ)
+      migrate: (persisted, version) => {
+        const s = persisted as Partial<State>
+        if (version < 2 && s.plan) s.plan = { ...s.plan, deloadWeek: 0 }
+        return s as State & Actions
+      },
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({ plan: s.plan, sessions: s.sessions, customExercises: s.customExercises, settings: s.settings, restUntil: s.restUntil, restTotal: s.restTotal }),
     },

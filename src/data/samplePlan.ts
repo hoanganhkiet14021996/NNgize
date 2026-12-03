@@ -7,7 +7,7 @@ export function samplePlan(cycleStart: string): Plan {
     name: 'Lịch mẫu: 3 tạ + 3 chạy',
     cycleStart,
     cycleWeeks: 4,
-    deloadWeek: 4,
+    deloadWeek: 0,
     deloadPct: 40,
     days: [
       { weekday: 1, type: 'strength', title: 'Push (ngực, vai, tay sau)', items: [
