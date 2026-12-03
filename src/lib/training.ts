@@ -36,6 +36,11 @@ export function targetSets(plan: Plan, item: PlanItem, date: string): number {
   return isDeload(plan, date) ? deloadSets(item.sets, plan.deloadPct) : item.sets
 }
 
+/** Thời gian nghỉ (giây): cài đặt cố định nếu có, không thì theo bài. */
+export function restFor(ex: Pick<Exercise, 'rest'>, fixed?: number): number {
+  return fixed && fixed > 0 ? fixed : ex.rest
+}
+
 // ── Set & lần tập trước ─────────────────────────────────────────
 
 export const workingSets = (sets: SetLog[]) => sets.filter((s) => s.done && !s.warmup)

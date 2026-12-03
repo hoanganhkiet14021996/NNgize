@@ -8,7 +8,7 @@ import {
   Settings2,
   Trophy,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { DayLogSheet } from "../components/DayLogSheet";
 import { BodyMap } from "../components/Visual";
 import { Button, Card, Chip, cx } from "../components/ui";
@@ -95,20 +95,7 @@ export function Today({
       <BackupNudge onOpen={openSettings} />
 
       {active ? (
-        <button
-          onClick={() => openWorkout(active.id)}
-          className="hero w-full rounded-3xl p-5 text-left"
-        >
-          <div className="text-xs font-bold tracking-wider text-accent uppercase">
-            Đang tập
-          </div>
-          <div className="mt-1 text-3xl leading-tight font-extrabold">
-            {active.title}
-          </div>
-          <div className="mt-4 flex h-12 items-center justify-center gap-2 rounded-2xl bg-accent font-bold text-on-accent">
-            <Play size={18} /> Tiếp tục
-          </div>
-        </button>
+        <ActiveHero s={active} onOpen={() => openWorkout(active.id)} />
       ) : todays.length ? (
         <div className="space-y-2">
           <div className="text-xs font-bold tracking-wider text-accent uppercase">
@@ -354,6 +341,64 @@ function Hero({
           </Button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Đang có buổi dở: tên buổi, hình cơ của buổi, tiến độ, nút Tiếp tục. */
+function ActiveHero({ s, onOpen }: { s: Session; onOpen: () => void }) {
+  const ex = useStore((st) => st.ex);
+  const load = useMemo(
+    () =>
+      muscleLoad(
+        s.entries.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length })),
+        ex,
+      ),
+    [s.entries, ex],
+  );
+  const { main, sub } = splitTitle(s.title);
+  const doneSets = s.entries.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0);
+  const totalSets = s.entries.reduce((a, e) => a + e.sets.length, 0);
+  const doneEx = s.entries.filter((e) => e.sets.length && e.sets.every((x) => x.done)).length;
+  const next = s.entries.find((e) => e.sets.some((x) => !x.done));
+  const mins = s.startedAt ? Math.round((Date.now() - s.startedAt) / 60000) : 0;
+  return (
+    <div className="hero rounded-3xl p-5">
+      <div className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-accent uppercase">
+        <span className="size-2 animate-pulse rounded-full bg-accent" /> Đang tập
+      </div>
+      <div className="mt-1.5 text-4xl leading-[1.05] font-extrabold tracking-tight">{main}</div>
+      {sub && <div className="mt-1 text-lg text-sub">{sub}</div>}
+      {s.entries.length > 0 && (
+        <button onClick={onOpen} className="mt-3 grid w-full place-items-center" aria-label="Tiếp tục">
+          <BodyMap load={load} width={230} />
+        </button>
+      )}
+      <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+        {(
+          [
+            [`${doneEx}/${s.entries.length}`, "bài xong"],
+            [`${doneSets}/${totalSets}`, "set"],
+            [`${mins}'`, "đã tập"],
+          ] as const
+        ).map(([v, k]) => (
+          <div key={k} className="rounded-2xl bg-card2/70 py-2">
+            <div className="text-xl font-extrabold tnum">{v}</div>
+            <div className="text-[11px] text-mute">{k}</div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-card2">
+        <div className="h-full rounded-full bg-accent" style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }} />
+      </div>
+      {next && (
+        <div className="mt-2 text-center text-sm text-sub">
+          Tiếp theo: <span className="font-semibold text-ink">{ex(next.exerciseId)?.name ?? next.exerciseId}</span>
+        </div>
+      )}
+      <Button variant="primary" className="mt-4 h-14 w-full rounded-2xl text-base font-bold" onClick={onOpen}>
+        <Play size={20} /> Tiếp tục buổi tập
+      </Button>
     </div>
   );
 }

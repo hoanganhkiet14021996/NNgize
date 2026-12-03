@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Info,
   List,
+  Minus,
   MoreHorizontal,
   Plus,
   Repeat,
@@ -31,6 +32,7 @@ import { beep, keepAwake, unlockAudio, vibrate } from "../lib/device";
 import {
   isDeload,
   lastPerformance,
+  restFor,
   sessionPRs,
   suggest,
   workingSets,
@@ -442,13 +444,22 @@ function EntryView({
           />
         ))}
       </div>
-      <Button
-        variant="ghost"
-        className="mt-1 w-full"
-        onClick={() => s.addSet(session.id, entry.id)}
-      >
-        <Plus size={16} /> Thêm set
-      </Button>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <Button
+          disabled={entry.sets.length === 0}
+          onClick={() => {
+            // bớt set cuối chưa tick; nếu đã tick hết thì bớt set cuối cùng
+            const undone = [...entry.sets].reverse().find((x) => !x.done);
+            const last = undone ?? entry.sets[entry.sets.length - 1];
+            if (last) s.removeSet(session.id, entry.id, last.id);
+          }}
+        >
+          <Minus size={16} /> Bớt set
+        </Button>
+        <Button onClick={() => s.addSet(session.id, entry.id)}>
+          <Plus size={16} /> Thêm set
+        </Button>
+      </div>
 
       <ExerciseInfo ex={ex} open={info} onClose={() => setInfo(false)} />
       <Sheet open={menu} onClose={() => setMenu(false)} title={ex?.name}>
@@ -519,7 +530,7 @@ function SetRow({
     updateSet(session.id, entry.id, set.id, { done });
     if (done) {
       if (settings.vibrate) vibrate(30);
-      if (settings.restTimer && ex) startRest(ex.rest);
+      if (settings.restTimer && ex) startRest(restFor(ex, settings.restSec));
     }
   };
   const box = cx(

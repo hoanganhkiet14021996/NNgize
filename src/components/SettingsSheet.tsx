@@ -63,6 +63,19 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
         <div>
           <Label>Khi tập</Label>
           <Toggle label="Tự bật đồng hồ nghỉ sau mỗi set" on={s.settings.restTimer} set={(v) => s.setSettings({ restTimer: v })} />
+          {s.settings.restTimer && (
+            <div className="pb-2">
+              <div className="mb-1.5 text-sm">Nghỉ giữa set</div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {[0, 60, 90, 120, 180].map((v) => (
+                  <button key={v} onClick={() => s.setSettings({ restSec: v })} className={cx('h-10 rounded-lg text-sm', (s.settings.restSec ?? 0) === v ? 'bg-accent font-semibold text-on-accent' : 'bg-card2 text-sub')}>
+                    {v ? (v % 60 ? `${v / 60}'`.replace('.', ',') : `${v / 60}'`) : 'Theo bài'}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-xs text-mute">"Theo bài" = bài nặng nhiều khớp (squat, đẩy ngực, kéo) nghỉ 2–3', bài nhỏ (tay, vai bên) ~1–1,5', core/prehab ~45". Đang nghỉ vẫn bấm +30s / −15s được.</p>
+            </div>
+          )}
           <Toggle label="Âm báo hết giờ nghỉ" on={s.settings.sound !== false} set={(v) => s.setSettings({ sound: v })} />
           <Toggle label="Rung (Android; iPhone không hỗ trợ)" on={s.settings.vibrate} set={(v) => s.setSettings({ vibrate: v })} />
         </div>
