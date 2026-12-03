@@ -1,24 +1,19 @@
-import { ChevronLeft, ChevronRight, Play, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { DayLogSheet } from "../components/DayLogSheet";
 import { Button, Chip, ConfirmButton, Sheet, cx } from "../components/ui";
 import {
   addDays,
   formatDay,
+  formatShort,
   fromKey,
   mondayOf,
   toKey,
   todayKey,
+  WEEKDAY_SHORT,
   weekdayOf,
 } from "../lib/date";
-import {
-  cycleWeek,
-  dayStatus,
-  isDeload,
-  planDayFor,
-  weekDays,
-  weekSummary,
-} from "../lib/training";
+import { cycleWeek, dayStatus, isDeload, weekDays } from "../lib/training";
 import { useStore } from "../store";
 import type { DayType } from "../types";
 import { PlanScreen } from "./PlanScreen";
@@ -80,7 +75,6 @@ export function Calendar({
 function Month({ openWorkout }: { openWorkout: (id: string) => void }) {
   const plan = useStore((s) => s.plan);
   const sessions = useStore((s) => s.sessions);
-  const ex = useStore((s) => s.ex);
   const today = todayKey();
   const [first, setFirst] = useState(() => today.slice(0, 8) + "01");
   const [open, setOpen] = useState<string>();
@@ -108,15 +102,14 @@ function Month({ openWorkout }: { openWorkout: (id: string) => void }) {
       ),
     0,
   );
-  const week = weekSummary(
-    weekDays(plan, sessions, mondayOf(today), today),
-    ex,
-  );
-  const doneWeek = week.strengthDone + week.runDone;
+  const doneWeek = weekDays(plan, sessions, mondayOf(today), today).filter(
+    (d) => d.state === "done" || d.state === "partial",
+  ).length;
   const planWeek = plan.days.filter((d) => d.type !== "rest").length;
 
   return (
     <div className="space-y-4">
+      <WeekTimeline onOpen={setOpen} />
       <div className="rounded-3xl bg-card p-4">
         <div className="mb-3 flex items-center justify-between">
           <button
@@ -212,7 +205,6 @@ function Month({ openWorkout }: { openWorkout: (id: string) => void }) {
         <Tile v={String(sets)} k="set tạ tháng này" />
       </div>
 
-      <TodayRow onOpen={() => setOpen(today)} />
       {open && (
         <DaySheet
           date={open}
@@ -224,25 +216,160 @@ function Month({ openWorkout }: { openWorkout: (id: string) => void }) {
   );
 }
 
-function TodayRow({ onOpen }: { onOpen: () => void }) {
+/** Tuần dạng dòng thời gian: ngày xong có ✓ màu, hôm nay nổi bật. */
+function WeekTimeline({ onOpen }: { onOpen: (date: string) => void }) {
   const plan = useStore((s) => s.plan);
+  const sessions = useStore((s) => s.sessions);
   const today = todayKey();
-  const day = planDayFor(plan, today);
-  const meta = TYPE_META[day?.type ?? "rest"];
+  const [monday, setMonday] = useState(() => mondayOf(today));
+  const days = weekDays(plan, sessions, monday, today);
+  const planned = days.filter((d) => d.plan && d.plan.type !== "rest").length;
+  const done = days.filter(
+    (d) => d.state === "done" || d.state === "partial",
+  ).length;
+  const isThis = monday === mondayOf(today);
   return (
-    <button
-      onClick={onOpen}
-      className="flex w-full items-center gap-3 rounded-2xl bg-card p-3 text-left"
-    >
-      <div className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent">
-        <meta.Icon size={18} />
+    <div>
+      <div className="mb-2 flex items-center gap-2">
+        <button
+          onClick={() => setMonday(addDays(monday, -7))}
+          className="grid size-8 place-items-center rounded-full bg-card text-sub"
+          aria-label="Tuần trước"
+        >
+          <ChevronLeft size={16} />
+        </button>
+        <div className="flex-1">
+          <div className="text-xl font-extrabold">
+            {isThis
+              ? "Tuần này"
+              : `${formatShort(monday)} – ${formatShort(addDays(monday, 6))}`}
+          </div>
+          <div className="text-xs text-mute">
+            Tuần {cycleWeek(plan, monday)}/{plan.cycleWeeks} chu kỳ
+            {isDeload(plan, monday) ? " · Deload" : ""}
+            {!isThis && (
+              <button
+                className="ml-2 text-accent"
+                onClick={() => setMonday(mondayOf(today))}
+              >
+                Về tuần này
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="text-sm font-semibold text-sub tnum">
+          {done}/{planned} buổi
+        </div>
+        <button
+          onClick={() => setMonday(addDays(monday, 7))}
+          className="grid size-8 place-items-center rounded-full bg-card text-sub"
+          aria-label="Tuần sau"
+        >
+          <ChevronRight size={16} />
+        </button>
       </div>
-      <div className="min-w-0 flex-1">
-        <div className="text-xs text-mute">Hôm nay · {formatDay(today)}</div>
-        <div className="truncate font-semibold">{day?.title ?? "Nghỉ"}</div>
+      <div className="relative space-y-2">
+        <div className="absolute top-5 bottom-5 left-[19px] w-0.5 bg-line" />
+        {days.map((d) => {
+          const s =
+            d.sessions.find((x) => x.status !== "skipped") ?? d.sessions[0];
+          const type: DayType = s?.type ?? d.plan?.type ?? "rest";
+          const meta = TYPE_META[type];
+          const fill = type !== "rest" ? FILL[type] : "var(--card2)";
+          const isDone = d.state === "done" || d.state === "partial";
+          const isToday = d.date === today;
+          const sets = s
+            ? s.entries.reduce(
+                (a, e) => a + e.sets.filter((x) => x.done && !x.warmup).length,
+                0,
+              )
+            : 0;
+          const mins =
+            s?.run?.minutes ??
+            (s?.startedAt && s?.endedAt && s.type === "strength"
+              ? Math.round((s.endedAt - s.startedAt) / 60000)
+              : undefined);
+          const info = isDone
+            ? [
+                mins ? `${mins}'` : "",
+                s?.run?.km ? `${s.run.km} km` : "",
+                sets ? `${sets} set` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : d.state === "active"
+              ? "Đang tập"
+              : d.state === "skipped"
+                ? "Đã bỏ"
+                : d.state === "missed"
+                  ? "Chưa ghi"
+                  : isToday && type !== "rest"
+                    ? "Bắt đầu →"
+                    : d.plan?.run?.minutes
+                      ? `${d.plan.run.minutes}'`
+                      : "";
+          return (
+            <button
+              key={d.date}
+              onClick={() => onOpen(d.date)}
+              className="relative flex w-full items-center gap-3 text-left"
+            >
+              <div
+                className={cx(
+                  "z-10 grid size-10 shrink-0 place-items-center rounded-full",
+                  isToday && "ring-2 ring-accent ring-offset-2 ring-offset-bg",
+                )}
+                style={
+                  isDone
+                    ? { background: fill, color: "var(--on-accent)" }
+                    : {
+                        background: "var(--card)",
+                        color: type === "rest" ? "var(--mute)" : fill,
+                        border: "1px solid var(--line)",
+                      }
+                }
+              >
+                {isDone ? (
+                  <Check size={18} strokeWidth={3} />
+                ) : (
+                  <meta.Icon size={17} />
+                )}
+              </div>
+              <div
+                className={cx(
+                  "flex min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl px-3 py-2.5",
+                  isToday ? "bg-accent-soft" : "bg-card",
+                  type === "rest" && !isToday && "opacity-60",
+                )}
+              >
+                <div className="min-w-0">
+                  <div className="text-[11px] text-mute">
+                    {WEEKDAY_SHORT[weekdayOf(d.date)]} · {formatShort(d.date)}
+                  </div>
+                  <div className="truncate text-sm font-semibold">
+                    {s?.title ?? d.plan?.title ?? "Nghỉ"}
+                  </div>
+                </div>
+                {info && (
+                  <div
+                    className={cx(
+                      "shrink-0 text-xs tnum",
+                      info === "Bắt đầu →"
+                        ? "font-bold text-accent"
+                        : d.state === "missed" || d.state === "skipped"
+                          ? "text-bad"
+                          : "text-sub",
+                    )}
+                  >
+                    {info}
+                  </div>
+                )}
+              </div>
+            </button>
+          );
+        })}
       </div>
-      <ChevronRight size={18} className="text-mute" />
-    </button>
+    </div>
   );
 }
 

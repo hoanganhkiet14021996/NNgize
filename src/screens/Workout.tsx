@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExerciseInfo, ExercisePicker } from "../components/ExerciseUI";
-import { BodyMap, Ring } from "../components/Visual";
+import { Ring } from "../components/Visual";
 import {
   Button,
   Chip,
@@ -38,12 +38,12 @@ import {
   workingSets,
 } from "../lib/training";
 import { useStore } from "../store";
-import type { Exercise, Session, SessionEntry } from "../types";
+import type { Exercise, Session, SessionEntry, SetLog } from "../types";
 
 const entryDone = (e: SessionEntry) =>
   e.sets.length > 0 && e.sets.every((x) => x.done);
 
-/** Màn đang tập: mỗi lần 1 bài, vuốt / bấm để sang bài khác. */
+/** Màn đang tập: mỗi lần 1 bài (vuốt / bấm để sang bài khác), mỗi lần 1 set với số to. */
 export function Workout({
   sessionId,
   onClose,
@@ -152,6 +152,14 @@ export function Workout({
             index={cur}
             total={n}
             onAdd={() => setPicker(true)}
+            onNext={() => go(cur + 1)}
+            onFinish={() => setFinish(true)}
+            nextName={
+              session.entries[cur + 1]
+                ? useStore.getState().ex(session.entries[cur + 1].exerciseId)
+                    ?.name
+                : undefined
+            }
           />
         ) : (
           <div className="py-16 text-center text-sub">
@@ -294,18 +302,25 @@ function DeloadNote({ date }: { date: string }) {
   );
 }
 
+/** Kiểu C: mỗi lần 1 set, số kg/rep thật to, nút − + to, nút "Xong set" lớn. */
 function EntryView({
   session,
   entry,
   index,
   total,
   onAdd,
+  onNext,
+  onFinish,
+  nextName,
 }: {
   session: Session;
   entry: SessionEntry;
   index: number;
   total: number;
   onAdd: () => void;
+  onNext: () => void;
+  onFinish: () => void;
+  nextName?: string;
 }) {
   const s = useStore();
   const ex = s.ex(entry.exerciseId);
@@ -335,7 +350,15 @@ function EntryView({
   const [info, setInfo] = useState(false);
   const [menu, setMenu] = useState(false);
   const [swap, setSwap] = useState(false);
-  const unit = ex?.mode === "time" ? "giây" : "rep";
+  const firstUndone = entry.sets.findIndex((x) => !x.done);
+  const [selRaw, setSel] = useState(
+    firstUndone < 0 ? Math.max(0, entry.sets.length - 1) : firstUndone,
+  );
+  const sel = Math.min(selRaw, Math.max(0, entry.sets.length - 1));
+  const set = entry.sets[sel];
+  const allDone = entry.sets.length > 0 && entry.sets.every((x) => x.done);
+  const isTime = ex?.mode === "time";
+  const unit = isTime ? "giây" : "rep";
   const target = planItem
     ? planItem.repMax === 0
       ? "tối đa"
@@ -343,133 +366,196 @@ function EntryView({
         ? `${planItem.repMin}`
         : `${planItem.repMin}–${planItem.repMax}`
     : undefined;
-  const load = useMemo(() => {
-    const l: Partial<Record<string, number>> = {};
-    for (const m of ex?.secondary ?? []) l[m] = 0.4;
-    for (const m of ex?.primary ?? []) l[m] = 1;
-    return l;
-  }, [ex]);
-  const curSet = entry.sets.findIndex((x) => !x.done);
+  const wStep = ex?.increment || 2.5;
+  const rStep = isTime ? 5 : 1;
+
+  const patch = (p: Partial<SetLog>) =>
+    set && s.updateSet(session.id, entry.id, set.id, p);
+  const bump = (k: "weight" | "reps", d: number) => {
+    if (!set) return;
+    const v = Math.max(0, Math.round(((set[k] ?? 0) + d) * 100) / 100);
+    patch({ [k]: v });
+  };
+  const complete = () => {
+    if (!set) return;
+    unlockAudio();
+    if (set.done) return patch({ done: false });
+    patch({ done: true });
+    if (s.settings.vibrate) vibrate(30);
+    if (s.settings.restTimer && ex)
+      s.startRest(restFor(ex, s.settings.restSec));
+    const nxt = entry.sets.findIndex((x, i) => i !== sel && !x.done);
+    if (nxt >= 0) setSel(nxt);
+  };
 
   return (
-    <div>
-      <div className="overflow-hidden rounded-3xl bg-card">
-        <button
-          onClick={() => setInfo(true)}
-          className="hero grid w-full place-items-center pt-4 pb-2"
-          aria-label="Xem kỹ thuật"
-        >
-          <BodyMap load={load} width={180} />
-        </button>
-        <div className="px-4 pt-2 pb-4">
-          <div className="flex items-center gap-2 text-xs text-mute">
-            Bài {index + 1}/{total}
-            {planItem?.block && planItem.block !== "Chính" && (
-              <Chip tone="sport">{planItem.block}</Chip>
-            )}
-          </div>
-          <div className="flex items-start gap-2">
-            <button
-              onClick={() => setInfo(true)}
-              className="min-w-0 flex-1 text-left text-2xl leading-tight font-extrabold"
-            >
-              {ex?.name ?? entry.exerciseId}{" "}
-              <Info size={15} className="inline align-baseline text-mute" />
-            </button>
-            <button
-              onClick={() => setMenu(true)}
-              className="grid size-9 shrink-0 place-items-center rounded-full bg-card2 text-sub"
-              aria-label="Tuỳ chọn"
-            >
-              <MoreHorizontal size={18} />
-            </button>
-          </div>
-          {target && (
-            <div className="mt-0.5 text-sm text-sub">
-              Mục tiêu {entry.sets.length} × {target} {unit}
-              {planItem?.note ? ` · ${planItem.note}` : ""}
-            </div>
-          )}
-          {sug && (
-            <div
-              className={cx(
-                "mt-1 text-sm",
-                sug.progress === "up"
-                  ? "font-semibold text-accent"
-                  : "text-mute",
-              )}
-            >
-              {(sug.progress === "up" ? "↑ " : "") + sug.reason}
-            </div>
-          )}
-          {last && (
-            <div className="mt-0.5 text-xs text-mute">
-              Lần trước ({last.date.slice(5).split("-").reverse().join("/")}):{" "}
-              <span className="tnum">
-                {last.sets
-                  .map((x) =>
-                    ex?.mode === "weight"
-                      ? `${x.weight ?? 0}×${x.reps}`
-                      : `${x.reps}`,
-                  )
-                  .join(" · ")}
-              </span>
-            </div>
+    <div className="flex flex-col gap-3">
+      <div className="text-center">
+        <div className="flex items-center justify-center gap-2 text-xs text-mute">
+          Bài {index + 1}/{total} · Set {sel + 1}/{entry.sets.length}
+          {planItem?.block && planItem.block !== "Chính" && (
+            <Chip tone="sport">{planItem.block}</Chip>
           )}
         </div>
+        <div className="mt-1 flex items-start gap-2">
+          <span className="size-9 shrink-0" />
+          <button
+            onClick={() => setInfo(true)}
+            className="min-w-0 flex-1 text-2xl leading-tight font-extrabold"
+          >
+            {ex?.name ?? entry.exerciseId}{" "}
+            <Info size={15} className="inline align-baseline text-mute" />
+          </button>
+          <button
+            onClick={() => setMenu(true)}
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-card text-sub"
+            aria-label="Tuỳ chọn"
+          >
+            <MoreHorizontal size={18} />
+          </button>
+        </div>
+        {target && (
+          <div className="text-sm text-sub">
+            Mục tiêu {entry.sets.length} × {target} {unit}
+            {planItem?.note ? ` · ${planItem.note}` : ""}
+          </div>
+        )}
+        {sug && (
+          <div
+            className={cx(
+              "text-sm",
+              sug.progress === "up" ? "font-semibold text-accent" : "text-mute",
+            )}
+          >
+            {(sug.progress === "up" ? "↑ " : "") + sug.reason}
+          </div>
+        )}
+        {last && (
+          <div className="text-xs text-mute">
+            Lần trước:{" "}
+            {last.sets
+              .map((x) =>
+                ex?.mode === "weight"
+                  ? `${x.weight ?? 0}×${x.reps}`
+                  : `${x.reps}`,
+              )
+              .join(" · ")}
+          </div>
+        )}
       </div>
 
-      <div className="mt-3 grid grid-cols-[2rem_1fr_1fr_3.25rem] items-center gap-2 px-1 text-[11px] text-mute uppercase">
-        <span className="text-center">Set</span>
-        <span className="text-center">
-          {ex?.mode === "weight"
-            ? "kg"
-            : ex?.mode === "bodyweight"
-              ? "+kg"
-              : ""}
-        </span>
-        <span className="text-center">{unit}</span>
-        <span />
-      </div>
-      <div className="mt-1 space-y-2">
-        {entry.sets.map((set, i) => (
-          <SetRow
-            key={set.id}
-            ex={ex}
-            session={session}
-            entry={entry}
-            setId={set.id}
-            index={i}
-            current={i === curSet}
-          />
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {entry.sets.map((x, i) => (
+          <button
+            key={x.id}
+            onClick={() => setSel(i)}
+            aria-label={`Set ${i + 1}`}
+            className={cx(
+              "grid size-11 place-items-center rounded-full text-sm font-extrabold tnum",
+              x.done
+                ? "bg-accent text-on-accent"
+                : i === sel
+                  ? "border-2 border-accent bg-accent-soft text-accent"
+                  : "border-2 border-line text-mute",
+              x.done && i === sel && "ring-2 ring-accent ring-offset-2 ring-offset-bg",
+            )}
+          >
+            {x.done ? (x.reps ?? "✓") : i + 1}
+          </button>
         ))}
-      </div>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <Button
-          disabled={entry.sets.length === 0}
+        <button
           onClick={() => {
-            // bớt set cuối chưa tick; nếu đã tick hết thì bớt set cuối cùng
             const undone = [...entry.sets].reverse().find((x) => !x.done);
-            const last = undone ?? entry.sets[entry.sets.length - 1];
-            if (last) s.removeSet(session.id, entry.id, last.id);
+            const lastSet = undone ?? entry.sets[entry.sets.length - 1];
+            if (lastSet) s.removeSet(session.id, entry.id, lastSet.id);
           }}
+          disabled={!entry.sets.length}
+          className="grid size-9 place-items-center rounded-full bg-card text-sub disabled:opacity-40"
+          aria-label="Bớt set"
         >
-          <Minus size={16} /> Bớt set
-        </Button>
-        <Button onClick={() => s.addSet(session.id, entry.id)}>
-          <Plus size={16} /> Thêm set
-        </Button>
+          <Minus size={16} />
+        </button>
+        <button
+          onClick={() => s.addSet(session.id, entry.id)}
+          className="grid size-9 place-items-center rounded-full bg-card text-sub"
+          aria-label="Thêm set"
+        >
+          <Plus size={16} />
+        </button>
       </div>
+
+      {set && !isTime && (
+        <BigNumber
+          label={ex?.mode === "bodyweight" ? "TẠ ĐEO THÊM (KG)" : "KG"}
+          value={set.weight}
+          onChange={(v) => patch({ weight: v })}
+          onStep={(d) => bump("weight", d * wStep)}
+          done={set.done}
+        />
+      )}
+      {set && (
+        <BigNumber
+          label={
+            isTime
+              ? `GIÂY${ex?.perSide ? " (MỖI BÊN)" : ""}`
+              : `REP${ex?.perSide ? " (MỖI BÊN)" : ""}`
+          }
+          value={set.reps}
+          onChange={(v) => patch({ reps: v })}
+          onStep={(d) => bump("reps", d * rStep)}
+          done={set.done}
+        />
+      )}
+
+      {set && (
+        <Button
+          variant={set.done ? "soft" : "primary"}
+          className="h-16 rounded-2xl text-lg font-extrabold"
+          onClick={complete}
+        >
+          <Check size={22} strokeWidth={3} />{" "}
+          {set.done
+            ? `Set ${sel + 1} đã xong · bấm để bỏ`
+            : `Xong set ${sel + 1}`}
+        </Button>
+      )}
+      {allDone && (
+        <Button
+          variant="primary"
+          className="h-14 rounded-2xl text-base font-bold"
+          onClick={index >= total - 1 ? onFinish : onNext}
+        >
+          {index >= total - 1 ? "Kết thúc buổi tập" : "Sang bài sau"}{" "}
+          <ChevronRight size={18} />
+        </Button>
+      )}
+      {nextName && (
+        <div className="text-center text-sm text-mute">
+          Tiếp theo: {nextName}
+        </div>
+      )}
 
       <ExerciseInfo ex={ex} open={info} onClose={() => setInfo(false)} />
       <Sheet open={menu} onClose={() => setMenu(false)} title={ex?.name}>
         <div className="grid gap-2">
+          <Button onClick={() => (setMenu(false), setInfo(true))}>
+            <Info size={16} /> Kỹ thuật · nhóm cơ
+          </Button>
           <Button onClick={() => (setMenu(false), setSwap(true))}>
             <Repeat size={16} /> Đổi bài khác (máy bận…)
           </Button>
           <Button onClick={() => (setMenu(false), onAdd())}>
             <Plus size={16} /> Thêm bài vào buổi
           </Button>
+          {set && (
+            <Button
+              onClick={() => (patch({ warmup: !set.warmup }), setMenu(false))}
+            >
+              {set.warmup
+                ? `Set ${sel + 1}: bỏ đánh dấu khởi động`
+                : `Set ${sel + 1} là set khởi động (không tính)`}
+            </Button>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <Button
               disabled={index === 0}
@@ -504,97 +590,52 @@ function EntryView({
   );
 }
 
-function SetRow({
-  ex,
-  session,
-  entry,
-  setId,
-  index,
-  current,
+/** Ô số to có nút − + hai bên; bấm vào số để gõ. */
+function BigNumber({
+  label,
+  value,
+  onChange,
+  onStep,
+  done,
 }: {
-  ex?: Exercise;
-  session: Session;
-  entry: SessionEntry;
-  setId: string;
-  index: number;
-  current: boolean;
+  label: string;
+  value?: number;
+  onChange: (v?: number) => void;
+  onStep: (d: number) => void;
+  done: boolean;
 }) {
-  const set = entry.sets.find((x) => x.id === setId)!;
-  const updateSet = useStore((s) => s.updateSet);
-  const removeSet = useStore((s) => s.removeSet);
-  const startRest = useStore((s) => s.startRest);
-  const settings = useStore((s) => s.settings);
-  const toggle = () => {
-    unlockAudio();
-    const done = !set.done;
-    updateSet(session.id, entry.id, set.id, { done });
-    if (done) {
-      if (settings.vibrate) vibrate(30);
-      if (settings.restTimer && ex) startRest(restFor(ex, settings.restSec));
-    }
-  };
-  const box = cx(
-    "h-14 text-2xl font-extrabold",
-    set.done ? "border-transparent bg-transparent" : "bg-card",
-  );
   return (
     <div
       className={cx(
-        "grid grid-cols-[2rem_1fr_1fr_3.25rem] items-center gap-2 rounded-2xl p-1.5",
-        set.done
-          ? "bg-accent-soft"
-          : current
-            ? "bg-card2 ring-1 ring-accent"
-            : "",
+        "rounded-3xl px-3 pt-2 pb-3",
+        done ? "bg-accent-soft" : "bg-card",
       )}
     >
-      <button
-        onClick={() =>
-          updateSet(session.id, entry.id, set.id, { warmup: !set.warmup })
-        }
-        onDoubleClick={() => removeSet(session.id, entry.id, set.id)}
-        title="Bấm: đánh dấu khởi động · bấm đúp: xoá set"
-        className={cx(
-          "h-12 rounded-lg text-sm font-bold tnum",
-          set.warmup ? "text-sport" : "text-mute",
-        )}
-      >
-        {set.warmup ? "K" : index + 1}
-      </button>
-      {ex?.mode === "time" ? (
-        <div className="text-center text-xs text-mute">
-          {ex.perSide ? "mỗi bên" : ""}
-        </div>
-      ) : (
+      <div className="text-center text-[11px] font-bold tracking-wider text-mute">
+        {label}
+      </div>
+      <div className="flex items-center gap-2">
+        <button
+          onClick={() => onStep(-1)}
+          className="grid size-14 shrink-0 place-items-center rounded-full bg-card2 text-ink active:scale-95"
+          aria-label={`Giảm ${label}`}
+        >
+          <Minus size={24} />
+        </button>
         <NumInput
-          value={set.weight}
+          value={value}
           placeholder="–"
-          onChange={(v) =>
-            updateSet(session.id, entry.id, set.id, { weight: v })
-          }
-          className={box}
+          onChange={onChange}
+          className="h-16 min-w-0 flex-1 border-transparent bg-transparent text-5xl font-extrabold"
         />
-      )}
-      <NumInput
-        value={set.reps}
-        placeholder="–"
-        onChange={(v) => updateSet(session.id, entry.id, set.id, { reps: v })}
-        className={box}
-      />
-      <button
-        onClick={toggle}
-        aria-label={set.done ? "Bỏ tick" : "Xong set"}
-        className={cx(
-          "grid size-12 place-items-center rounded-full",
-          set.done
-            ? "bg-accent text-on-accent"
-            : current
-              ? "bg-accent/15 text-accent ring-2 ring-accent"
-              : "border-2 border-line text-mute",
-        )}
-      >
-        <Check size={22} strokeWidth={3} />
-      </button>
+        <button
+          onClick={() => onStep(1)}
+          className="grid size-14 shrink-0 place-items-center rounded-full bg-card2 text-ink active:scale-95"
+          aria-label={`Tăng ${label}`}
+        >
+          <Plus size={24} />
+        </button>
+      </div>
     </div>
   );
 }

@@ -76,10 +76,12 @@ body {
   overscroll-behavior-y: none;
 }
 
-input,
-textarea,
-select {
-  font-size: 16px; /* iPhone không tự phóng to khi bấm vào ô nhập */
+@layer base {
+  input,
+  textarea,
+  select {
+    font-size: 16px; /* iPhone không tự phóng to khi bấm vào ô nhập (lớp base: class text-* vẫn ghi đè được) */
+  }
 }
 
 input[type='number']::-webkit-inner-spin-button,
