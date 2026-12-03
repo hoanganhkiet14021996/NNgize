@@ -729,7 +729,6 @@ function FinishSheet({
 }) {
   const s = useStore();
   const [feel, setFeel] = useState<number | undefined>(session.feel);
-  const [pain, setPain] = useState<number | undefined>(session.pain);
   const [note, setNote] = useState(session.note ?? "");
   const doneSets = session.entries.reduce(
     (a, e) => a + workingSets(e.sets).length,
@@ -793,10 +792,6 @@ function FinishSheet({
           />
         </div>
         <div>
-          <Label>Đau háng / chấn thương (0 = không đau)</Label>
-          <Scale from={0} to={10} value={pain} onChange={setPain} />
-        </div>
-        <div>
           <Label>Ghi chú</Label>
           <textarea
             value={note}
@@ -815,8 +810,7 @@ function FinishSheet({
           onClick={() => (
             s.finishSession(session.id, {
               feel,
-              pain,
-              note: note.trim() || undefined,
+                            note: note.trim() || undefined,
             }),
             onDone()
           )}

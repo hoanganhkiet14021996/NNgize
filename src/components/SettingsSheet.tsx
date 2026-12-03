@@ -70,7 +70,7 @@ export function SettingsSheet({
             </Button>
           </div>
           <p className="mt-1.5 text-xs text-mute">
-            Gồm kế hoạch, tổng từng tuần, chi tiết từng set, đau háng, kỷ lục.
+            Gồm kế hoạch, tổng từng tuần, chi tiết từng set, kỷ lục.
             Dán vào AI để xin gợi ý tuần sau.
           </p>
         </div>

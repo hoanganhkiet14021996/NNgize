@@ -24,8 +24,7 @@ export function buildReport(plan: Plan, sessions: Session[], find: (id: string) 
     const days = weekDays(plan, sessions, mon, today)
     const s = weekSummary(days, find)
     const top = (Object.entries(s.muscleSets) as [Muscle, number][]).sort((a, b) => b[1] - a[1]).map(([m, n]) => `${MUSCLE_LABEL[m]} ${Math.round(n * 10) / 10}`).join(', ')
-    const pains = days.flatMap((d) => d.sessions).map((x) => x.pain).filter((x): x is number => x !== undefined)
-    L.push(`- Tuần ${mon} ${hasCycle(plan) ? ` (chu kỳ tuần ${cycleWeek(plan, mon)}${isDeload(plan, mon) ? ', DELOAD' : ''})` : ''}: tạ ${s.strengthDone}/${s.strengthPlanned}, chạy ${s.runDone}/${s.runPlanned} (${s.runMinutes}'${s.runKm ? `, ${s.runKm}km` : ''}), ${s.totalSets} set, ${Math.round(s.tonnage)}kg tổng${pains.length ? `, đau háng TB ${(pains.reduce((a, b) => a + b, 0) / pains.length).toFixed(1)}/10 (max ${Math.max(...pains)})` : ''}`)
+    L.push(`- Tuần ${mon} ${hasCycle(plan) ? ` (chu kỳ tuần ${cycleWeek(plan, mon)}${isDeload(plan, mon) ? ', DELOAD' : ''})` : ''}: tạ ${s.strengthDone}/${s.strengthPlanned}, chạy ${s.runDone}/${s.runPlanned} (${s.runMinutes}'${s.runKm ? `, ${s.runKm}km` : ''}), ${s.totalSets} set, ${Math.round(s.tonnage)}kg tổng`)
     if (top) L.push(`  - Set theo nhóm cơ: ${top}`)
     const missed = days.filter((d) => d.state === 'missed' || d.state === 'skipped').map((d) => `${WEEKDAY_LONG[weekdayOf(d.date)]} ${d.plan?.title ?? ''}`.trim())
     if (missed.length) missed.forEach((m) => L.push(`  - Bỏ/chưa ghi: ${m}`))
@@ -37,7 +36,7 @@ export function buildReport(plan: Plan, sessions: Session[], find: (id: string) 
   if (!inRange.length) L.push('- (chưa có buổi nào)')
   for (const s of inRange) {
     const st = s.status === 'skipped' ? 'BỎ' : s.status === 'partial' ? 'rút ngắn' : 'xong'
-    const extra = [s.feel && `cảm giác ${s.feel}/5`, s.pain !== undefined && `đau ${s.pain}/10`].filter(Boolean).join(', ')
+    const extra = [s.feel && `cảm giác ${s.feel}/5`].filter(Boolean).join(', ')
     L.push(`### ${formatDay(s.date)} — ${s.title} (${st}${extra ? `, ${extra}` : ''})`)
     if (s.run && (s.run.minutes || s.run.km)) L.push(`- Chạy: ${s.run.minutes ?? '?'}'${s.run.km ? `, ${s.run.km}km` : ''}${s.run.paceSec ? `, pace ${formatPace(s.run.paceSec)}` : ''}`)
     for (const e of s.entries) {

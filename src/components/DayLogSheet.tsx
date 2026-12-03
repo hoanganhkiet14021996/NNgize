@@ -17,7 +17,6 @@ export function DayLogSheet({ open, onClose, date, day }: { open: boolean; onClo
   const [km, setKm] = useState<number | undefined>()
   const [pace, setPace] = useState('')
   const [feel, setFeel] = useState<number>()
-  const [pain, setPain] = useState<number>()
   const [note, setNote] = useState('')
   const ticks = [...(day?.checklist ?? []), ...(day?.items ?? []).map((it) => `${ex(it.exerciseId)?.name ?? it.exerciseId} ${it.sets}×${it.repMax || 'max'}${it.note ? ` (${it.note})` : ''}`)]
   const [checked, setChecked] = useState<string[]>([])
@@ -34,7 +33,6 @@ export function DayLogSheet({ open, onClose, date, day }: { open: boolean; onClo
       run: isRun && status !== 'skipped' ? { minutes, km, paceSec } : undefined,
       checklistDone: checked.length ? checked : undefined,
       feel,
-      pain,
       note: note.trim() || undefined,
     })
     onClose()
@@ -104,10 +102,6 @@ export function DayLogSheet({ open, onClose, date, day }: { open: boolean; onClo
             <div>
               <Label>Cảm giác</Label>
               <Scale from={1} to={5} value={feel} onChange={setFeel} labels={['Rất mệt', 'Rất khoẻ']} />
-            </div>
-            <div>
-              <Label>Đau háng (0 = không)</Label>
-              <Scale from={0} to={10} value={pain} onChange={setPain} />
             </div>
           </>
         )}

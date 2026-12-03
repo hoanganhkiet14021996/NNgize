@@ -503,7 +503,6 @@ export function DoneCard({ s, onClick }: { s: Session; onClick?: () => void }) {
         {s.run?.km && <span>{s.run.km} km</span>}
         {s.run?.paceSec && <span>{formatPace(s.run.paceSec)}</span>}
         {s.feel && <span>Cảm giác {s.feel}/5</span>}
-        {s.pain !== undefined && <span>Đau {s.pain}/10</span>}
       </div>
       {s.entries.length > 0 && (
         <div className="mt-2 text-xs text-mute">
