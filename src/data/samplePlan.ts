@@ -1,38 +1,46 @@
 import type { Plan } from '../types'
 import { it } from './planBuilder'
 
-/** Lịch mẫu chung (dùng khi máy không có src/data/private/plan.ts). */
+/** Lịch tập của Nam (công khai được — không có ghi chú sức khoẻ). 2026-12-04. */
 export function samplePlan(cycleStart: string): Plan {
   return {
-    name: 'Lịch mẫu: 3 tạ + 3 chạy',
+    name: 'Lịch của Nam (3 tạ · 3 chạy · 1 đá banh)',
     cycleStart,
     cycleWeeks: 4,
     deloadWeek: 0,
     deloadPct: 40,
+    notes: ['Mỗi tuần: 3 buổi tạ · 3 buổi chạy · 1 đá banh'],
     days: [
-      { weekday: 1, type: 'strength', title: 'Push (ngực, vai, tay sau)', items: [
-        it('bench_press', 4, 6, 8, 'Chính'),
-        it('incline_db_press', 3, 8, 10, 'Chính'),
-        it('lateral_raise', 3, 12, 15, 'Chính'),
-        it('triceps_pushdown', 3, 10, 12, 'Chính'),
+      { weekday: 1, type: 'strength', title: 'Push (Vai)', items: [
+        it('arnold_press', 3, 8, 10),
+        it('db_shoulder_press', 3, 8, 10, undefined, 'hoặc Overhead press đứng'),
+        it('lateral_raise', 4, 12, 15),
+        it('pec_deck', 3, 12, 15, undefined, 'hoặc Cable fly'),
+        it('incline_db_press', 3, 8, 10, undefined, 'hoặc Smith incline'),
+      ], run: { kind: 'easy', target: 'Tối T2 hoặc T3 · chi tiết bổ sung sau' } },
+      { weekday: 2, type: 'strength', title: 'Pull + Biceps', items: [
+        it('pull_up', 4, 6, 10),
+        it('lat_pulldown', 3, 8, 12),
+        it('cable_row', 3, 10, 12, undefined, 'kéo ngang ngồi máy'),
+        it('smith_row', 3, 8, 10),
+        it('hammer_curl', 3, 10, 12),
+        it('biceps_curl', 3, 10, 12),
       ] },
-      { weekday: 2, type: 'run', title: 'Chạy Zone 2', items: [], run: { kind: 'zone2', target: "40' Zone 2, nói chuyện được", minutes: 40 } },
-      { weekday: 3, type: 'strength', title: 'Chân', items: [
-        it('back_squat', 4, 5, 8, 'Chính'),
-        it('rdl', 3, 8, 10, 'Chính'),
-        it('leg_curl', 3, 10, 12, 'Chính'),
-        it('calf_raise', 3, 12, 15, 'Chính'),
+      { weekday: 3, type: 'sport', title: 'Đá banh (20–22h)', items: [], checklist: [
+        "Tối: khởi động 10–15' (chạy nhẹ, leg swing, lunge, vài lần tăng tốc)",
       ] },
-      { weekday: 4, type: 'rest', title: 'Nghỉ', items: [], checklist: ['Đi bộ 20–30\'', 'Giãn cơ 10\''] },
-      { weekday: 5, type: 'strength', title: 'Pull (lưng, tay trước)', items: [
-        it('lat_pulldown', 4, 6, 10, 'Chính'),
-        it('cable_row', 3, 10, 12, 'Chính'),
-        it('face_pull', 3, 15, 15, 'Chính'),
-        it('biceps_curl', 3, 10, 12, 'Chính'),
-        it('dead_bug', 3, 10, 10, 'Core'),
+      { weekday: 4, type: 'strength', title: 'Push (Ngực)', items: [
+        it('incline_db_press', 4, 8, 10),
+        it('smith_incline_bench', 3, 8, 10),
+        it('chest_press_machine', 3, 10, 12, undefined, 'tuỳ chọn'),
+        it('pec_deck', 3, 12, 15),
+        it('cable_fly', 3, 12, 15),
+        it('triceps_overhead', 3, 10, 12, undefined, 'cáp qua đầu'),
+        it('arnold_press', 3, 8, 10, undefined, 'chỉ 1 bài vai: hoặc Shoulder press / Lateral raise'),
       ] },
-      { weekday: 6, type: 'run', title: 'Chạy dài', items: [], run: { kind: 'long', target: "60' chạy nhẹ", minutes: 60 } },
-      { weekday: 0, type: 'run', title: 'Interval', items: [], run: { kind: 'interval', target: "Khởi động 10' · 4×4' nhanh / 3' chạy chậm · hạ nhiệt 10'", minutes: 45 } },
+      { weekday: 5, type: 'run', title: 'Chạy', items: [], run: { kind: 'easy', target: 'Chi tiết bổ sung sau' } },
+      { weekday: 6, type: 'run', title: 'Chạy', items: [], run: { kind: 'easy', target: 'Chi tiết bổ sung sau · chưa chạy được thì dời sang sáng CN' } },
+      { weekday: 0, type: 'rest', title: 'Nghỉ', items: [], note: 'Nếu T7 chưa chạy → chạy sáng CN (Hôm nay → ⇄ Tập buổi khác → Chạy)' },
     ],
   }
 }

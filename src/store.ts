@@ -220,11 +220,12 @@ export const useStore = create<State & Actions>()(
     },
     {
       name: 'nngize.v1',
-      version: 2,
-      // v2: bỏ chu kỳ giảm tải mặc định (người dùng không tập theo chu kỳ)
+      version: 3,
+      // v2: bỏ chu kỳ giảm tải. v3: thay bằng lịch mới của người dùng (giữ nguyên các buổi đã ghi)
       migrate: (persisted, version) => {
         const s = persisted as Partial<State>
         if (version < 2 && s.plan) s.plan = { ...s.plan, deloadWeek: 0 }
+        if (version < 3 && s.plan) s.plan = defaultPlan(s.plan.cycleStart)
         return s as State & Actions
       },
       storage: createJSONStorage(() => localStorage),

@@ -70,7 +70,7 @@ export const EXERCISES: Exercise[] = [
   ]),
   W('incline_bench', 'Incline bench press', 'Đẩy ngực đòn ghế dốc', ['chest'], ['shoulders', 'triceps'], 'Đòn tạ', 2.5, 120),
   W('db_bench', 'Dumbbell bench press', 'Đẩy ngực tạ đơn ghế phẳng', ['chest'], ['triceps', 'shoulders'], 'Tạ đơn', 2, 120),
-  W('cable_fly', 'Cable fly / Pec deck', 'Ép ngực cáp hoặc máy', ['chest'], ['shoulders'], 'Cáp / máy', 2.5, 75, [
+  W('cable_fly', 'Cable fly', 'Ép ngực cáp', ['chest'], ['shoulders'], 'Cáp', 2.5, 75, [
     'Khuỷu hơi cong cố định, ôm như ôm thân cây',
     'Dừng 1 giây khi hai tay chụm lại',
   ]),
@@ -90,6 +90,10 @@ export const EXERCISES: Exercise[] = [
   W('face_pull', 'Face pull', 'Kéo dây về mặt', ['rear_delts'], ['back', 'shoulders'], 'Cáp', 2.5, 60, ['Kéo dây về ngang trán, tách hai tay ra', 'Xoay ngoài vai ở cuối động tác']),
   // ── Tay sau / trước
   W('triceps_pushdown', 'Triceps pushdown', 'Đẩy cáp tay sau', ['triceps'], [], 'Cáp', 2.5, 60, ['Khuỷu tay ghim sát hông']),
+  W('pec_deck', 'Pec deck (machine fly)', 'Ép ngực máy (bướm)', ['chest'], ['shoulders'], 'Máy', 2.5, 75, [
+    'Ngồi sát lưng ghế, tay cầm ngang ngực',
+    'Dừng 1 giây khi hai tay chụm lại, về chậm',
+  ]),
   W('triceps_overhead', 'Triceps overhead extension', 'Duỗi tay sau qua đầu', ['triceps'], [], 'Cáp / tạ đơn', 2.5, 60),
   W('biceps_curl', 'Biceps curl', 'Cuốn tay trước', ['biceps'], ['forearms'], 'Tạ đơn / đòn', 1, 60, ['Khuỷu cố định, không đung đưa']),
   W('hammer_curl', 'Hammer curl', 'Cuốn búa', ['biceps', 'forearms'], [], 'Tạ đơn', 1, 60),
