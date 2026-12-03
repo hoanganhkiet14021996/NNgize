@@ -291,7 +291,8 @@ export function weekSummary(days: DayStatus[], find: (id: string) => Exercise | 
   const sum: WeekSummary = { strengthDone: 0, strengthPlanned: 0, runDone: 0, runPlanned: 0, runMinutes: 0, runKm: 0, totalSets: 0, muscleSets: {}, tonnage: 0 }
   for (const d of days) {
     if (d.plan?.type === 'strength') sum.strengthPlanned++
-    if (d.plan?.type === 'run') sum.runPlanned++
+    // Ngày chạy, hoặc ngày tạ có chạy tối (plan.run)
+    if (d.plan?.type === 'run' || (d.plan?.type === 'strength' && d.plan.run)) sum.runPlanned++
     for (const s of d.sessions) {
       if (s.status === 'skipped' || s.status === 'active') continue
       if (s.type === 'strength') sum.strengthDone++

@@ -125,6 +125,40 @@ export function Today({
         </div>
       )}
 
+      {!active &&
+        day?.type === "strength" &&
+        day.run &&
+        !todays.some((s) => s.type === "run") && (
+          <Card className="flex items-center gap-3">
+            <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-run-soft text-run">
+              <Footprints size={20} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold tracking-wider text-run uppercase">
+                Tối nay · chạy
+              </div>
+              <div className="truncate text-sm text-sub">
+                {runTargetFor(plan, day, today)}
+              </div>
+            </div>
+            <Button
+              variant="run"
+              className="min-h-10 shrink-0 px-3 text-sm"
+              onClick={() =>
+                setLog({
+                  ...day,
+                  type: "run",
+                  title: "Chạy tối",
+                  items: [],
+                  checklist: undefined,
+                })
+              }
+            >
+              Ghi
+            </Button>
+          </Card>
+        )}
+
       {!active && (
         <div className="flex justify-center gap-2 text-sm">
           <button
@@ -229,7 +263,9 @@ function Hero({
           [mins ? `~${mins}'` : "–", "phút"],
         ]
       : [];
-  const runTarget = runTargetFor(plan, day, date);
+  // Ngày tạ có chạy tối: chạy hiện ở thẻ riêng bên dưới, không lẫn vào thẻ tạ
+  const runTarget =
+    day.type === "strength" ? undefined : runTargetFor(plan, day, date);
 
   return (
     <div

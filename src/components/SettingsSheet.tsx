@@ -189,6 +189,13 @@ export function SettingsSheet({
               if (!f) return;
               try {
                 const d = JSON.parse(await f.text());
+                // File chỉ có lịch (kind: 'plan'): thay lịch, GIỮ các buổi đã ghi
+                if (d.app === "nngize" && d.kind === "plan" && d.plan?.days) {
+                  s.setPlan(d.plan);
+                  flash("Đã nạp lịch mới. Các buổi đã ghi vẫn giữ nguyên.");
+                  e.target.value = "";
+                  return;
+                }
                 if (d.app !== "nngize" || !d.plan || !Array.isArray(d.sessions))
                   throw new Error();
                 s.importAll(d);
