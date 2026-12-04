@@ -162,6 +162,7 @@ export function SettingsSheet({
                       plan: s.plan,
                       sessions: s.sessions,
                       customExercises: s.customExercises,
+                      body: s.body,
                     },
                     null,
                     1,

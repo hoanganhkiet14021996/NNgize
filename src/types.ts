@@ -151,6 +151,19 @@ export interface Session {
   note?: string
 }
 
+/** 1 lần đo cơ thể (vd. InBody hằng tháng). Trống = không đo mục đó. */
+export interface BodyLog {
+  id: string
+  date: string
+  /** Cân nặng (kg) */
+  weight?: number
+  /** Khối lượng cơ xương — SMM (kg) */
+  muscle?: number
+  /** Tỉ lệ mỡ — PBF (%) */
+  fatPct?: number
+  note?: string
+}
+
 export interface Settings {
   restTimer: boolean
   vibrate: boolean
@@ -160,6 +173,8 @@ export interface Settings {
   restSec?: number
   /** Giao diện: auto = theo cài đặt máy (undefined = auto) */
   theme?: ThemePref
+  /** Chiều cao (cm) để tính BMI */
+  heightCm?: number
   /** Lần sao lưu gần nhất (ms) */
   lastBackupAt?: number
 }

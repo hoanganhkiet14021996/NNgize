@@ -6,7 +6,7 @@ import { samplePlan } from './data/samplePlan'
 import { mondayOf, todayKey, weekdayOf } from './lib/date'
 import { uid } from './lib/ids'
 import { isDeload, lastPerformance, prefillSets, suggest, targetSets } from './lib/training'
-import type { Exercise, Plan, PlanDay, RunLog, Session, SessionStatus, SetLog, Settings } from './types'
+import type { BodyLog, Exercise, Plan, PlanDay, RunLog, Session, SessionStatus, SetLog, Settings } from './types'
 
 // Lịch riêng (gitignore) nếu có trên máy này, không thì lịch mẫu.
 const privateMods = import.meta.glob<{ myPlan?: (start: string) => Plan }>('./data/private/plan.ts', { eager: true })
@@ -19,6 +19,8 @@ interface State {
   plan: Plan
   sessions: Session[]
   customExercises: Exercise[]
+  /** Các lần đo cơ thể (InBody…) */
+  body: BodyLog[]
   settings: Settings
   /** Đồng hồ nghỉ: thời điểm kết thúc (ms) */
   restUntil?: number
@@ -49,7 +51,10 @@ interface Actions {
   reopenSession: (id: string) => boolean
   addCustomExercise: (e: Omit<Exercise, 'id' | 'custom'>) => string
   setSettings: (patch: Partial<Settings>) => void
-  importAll: (data: Pick<State, 'plan' | 'sessions' | 'customExercises'>) => void
+  /** Thêm (không có id) hoặc sửa 1 lần đo */
+  saveBody: (log: Omit<BodyLog, 'id'> & { id?: string }) => void
+  deleteBody: (id: string) => void
+  importAll: (data: Pick<State, 'plan' | 'sessions' | 'customExercises'> & { body?: BodyLog[] }) => void
   resetAll: () => void
 }
 
@@ -73,6 +78,7 @@ export const useStore = create<State & Actions>()(
         plan: defaultPlan(),
         sessions: [],
         customExercises: [],
+        body: [],
         settings: { restTimer: true, vibrate: true, sound: true },
 
         ex: (id) => findExercise(id, get().customExercises),
@@ -214,22 +220,37 @@ export const useStore = create<State & Actions>()(
         },
 
         setSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
-        importAll: (data) => set({ plan: data.plan, sessions: data.sessions, customExercises: data.customExercises ?? [] }),
-        resetAll: () => set({ plan: defaultPlan(), sessions: [], customExercises: [], restUntil: undefined }),
+        saveBody: (log) => {
+          const body = get().body
+          const next = log.id ? body.map((b) => (b.id === log.id ? { ...b, ...log, id: b.id } : b)) : [...body, { ...log, id: uid('b') }]
+          set({ body: next.sort((a, b) => a.date.localeCompare(b.date)) })
+        },
+        deleteBody: (id) => set({ body: get().body.filter((b) => b.id !== id) }),
+        importAll: (data) => set({ plan: data.plan, sessions: data.sessions, customExercises: data.customExercises ?? [], body: data.body ?? get().body }),
+        resetAll: () => set({ plan: defaultPlan(), sessions: [], customExercises: [], body: [], restUntil: undefined }),
       }
     },
     {
       name: 'nngize.v1',
-      version: 3,
-      // v2: bỏ chu kỳ giảm tải. v3: thay bằng lịch mới của người dùng (giữ nguyên các buổi đã ghi)
+      version: 4,
+      // v2: bỏ chu kỳ giảm tải. v3: thay bằng lịch mới của người dùng (giữ nguyên các buổi đã ghi). v4: bỏ ghi chú tạm "Chi tiết bổ sung sau" ở ngày chạy
       migrate: (persisted, version) => {
         const s = persisted as Partial<State>
         if (version < 2 && s.plan) s.plan = { ...s.plan, deloadWeek: 0 }
         if (version < 3 && s.plan) s.plan = defaultPlan(s.plan.cycleStart)
+        if (version < 4 && s.plan) {
+          const clean = <T extends { run?: { target: string } }>(d: T): T =>
+            d.run?.target.startsWith('Chi tiết bổ sung sau') ? { ...d, run: { ...d.run, target: '' } } : d
+          s.plan = {
+            ...s.plan,
+            days: s.plan.days.map(clean),
+            overrides: s.plan.overrides && Object.fromEntries(Object.entries(s.plan.overrides).map(([k, d]) => [k, clean(d)])),
+          }
+        }
         return s as State & Actions
       },
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ plan: s.plan, sessions: s.sessions, customExercises: s.customExercises, settings: s.settings, restUntil: s.restUntil, restTotal: s.restTotal }),
+      partialize: (s) => ({ plan: s.plan, sessions: s.sessions, customExercises: s.customExercises, body: s.body, settings: s.settings, restUntil: s.restUntil, restTotal: s.restTotal }),
     },
   ),
 )

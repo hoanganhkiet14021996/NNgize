@@ -236,21 +236,10 @@ export function records(history: HistoryPoint[]): Records {
 
 /** Kỷ lục mới trong buổi `session` so với mọi buổi trước đó. */
 export function sessionPRs(sessions: Session[], session: Session, find: (id: string) => Exercise | undefined): string[] {
-  const out: string[] = []
-  const before = sessions.filter((s) => s.id !== session.id && s.date <= session.date && s.status !== 'skipped')
-  for (const e of session.entries) {
-    const ex = find(e.exerciseId)
-    if (!ex || ex.mode !== 'weight') continue
-    const ws = workingSets(e.sets)
-    if (!ws.length) continue
-    const prev = records(exerciseHistory(before, e.exerciseId))
-    if (!prev.bestE1rm) continue // lần đầu không tính kỷ lục
-    const top = Math.max(...ws.map((s) => s.weight ?? 0))
-    const best = Math.max(...ws.map((s) => e1rm(s.weight ?? 0, s.reps ?? 0)))
-    if (prev.topWeight && top > prev.topWeight.value) out.push(`${ex.name}: tạ nặng nhất ${top}kg`)
-    else if (best > prev.bestE1rm.value) out.push(`${ex.name}: 1RM ước tính ${best}kg`)
-  }
-  return out
+  return sessionRecords(sessions, session, find).map((r) => {
+    const name = find(r.exerciseId)?.name ?? r.exerciseId
+    return r.kind === 'weight' ? `${name}: tạ nặng nhất ${r.weight}kg` : `${name}: 1RM ước tính ${e1rm(r.weight, r.reps)}kg`
+  })
 }
 
 // ── Tuần ────────────────────────────────────────────────────────
@@ -359,4 +348,164 @@ function addEntry(sum: WeekSummary, e: SessionEntry, find: (id: string) => Exerc
   sum.tonnage += volume(e.sets)
   for (const m of ex.primary) sum.muscleSets[m] = (sum.muscleSets[m] ?? 0) + n
   for (const m of ex.secondary) sum.muscleSets[m] = (sum.muscleSets[m] ?? 0) + n * 0.5
+}
+
+// ── Tab Tiến bộ ─────────────────────────────────────────────────
+
+/** Chỉ số so sánh tiến bộ của 1 buổi: bài tạ = 1RM ước tính, bài khác = rep/giây tốt nhất. */
+export const progressMetric = (h: HistoryPoint, mode: Exercise['mode']) => (mode === 'weight' ? h.bestE1rm : h.bestReps)
+
+export interface ExerciseTrend {
+  /** 'pr' = buổi gần nhất lập kỷ lục · 'stalled' = ≥3 buổi liền không vượt kỷ lục · 'steady' = 1–2 buổi · 'new' = mới 1 buổi */
+  status: 'pr' | 'stalled' | 'steady' | 'new'
+  /** Số buổi gần nhất liên tiếp không vượt kỷ lục trước đó */
+  flat: number
+}
+
+export function exerciseTrend(history: HistoryPoint[], mode: Exercise['mode']): ExerciseTrend {
+  if (history.length < 2) return { status: 'new', flat: 0 }
+  let best = progressMetric(history[0], mode)
+  let flat = 0
+  for (const h of history.slice(1)) {
+    const v = progressMetric(h, mode)
+    if (v > best) {
+      best = v
+      flat = 0
+    } else flat++
+  }
+  return { status: flat === 0 ? 'pr' : flat >= 3 ? 'stalled' : 'steady', flat }
+}
+
+export interface SessionRecord {
+  exerciseId: string
+  kind: 'weight' | 'e1rm'
+  weight: number
+  reps: number
+  /** Tạ nặng nhất trước buổi này */
+  prevWeight: number
+}
+
+/** Kỷ lục mới trong 1 buổi (dạng dữ liệu). Lần đầu tập bài không tính. */
+export function sessionRecords(sessions: Session[], session: Session, find: (id: string) => Exercise | undefined): SessionRecord[] {
+  const out: SessionRecord[] = []
+  const before = sessions.filter((s) => s.id !== session.id && s.date <= session.date && s.status !== 'skipped')
+  for (const e of session.entries) {
+    const ex = find(e.exerciseId)
+    if (!ex || ex.mode !== 'weight') continue
+    const ws = workingSets(e.sets)
+    if (!ws.length) continue
+    const prev = records(exerciseHistory(before, e.exerciseId))
+    if (!prev.bestE1rm) continue
+    const topSet = ws.reduce((a, s) => ((s.weight ?? 0) > (a.weight ?? 0) || ((s.weight ?? 0) === (a.weight ?? 0) && (s.reps ?? 0) > (a.reps ?? 0)) ? s : a))
+    const bestSet = ws.reduce((a, s) => (e1rm(s.weight ?? 0, s.reps ?? 0) > e1rm(a.weight ?? 0, a.reps ?? 0) ? s : a))
+    const top = topSet.weight ?? 0
+    const prevWeight = prev.topWeight?.value ?? 0
+    if (top > prevWeight) out.push({ exerciseId: e.exerciseId, kind: 'weight', weight: top, reps: topSet.reps ?? 0, prevWeight })
+    else if (e1rm(bestSet.weight ?? 0, bestSet.reps ?? 0) > prev.bestE1rm.value)
+      out.push({ exerciseId: e.exerciseId, kind: 'e1rm', weight: bestSet.weight ?? 0, reps: bestSet.reps ?? 0, prevWeight })
+  }
+  return out
+}
+
+/** Nhóm cơ hiển thị ở "Số set / nhóm cơ" */
+export const MUSCLE_GROUPS: { label: string; muscles: Muscle[] }[] = [
+  { label: 'Ngực', muscles: ['chest'] },
+  { label: 'Vai', muscles: ['shoulders', 'rear_delts'] },
+  { label: 'Lưng / Xô', muscles: ['back', 'lats'] },
+  { label: 'Tay trước', muscles: ['biceps'] },
+  { label: 'Tay sau', muscles: ['triceps'] },
+  { label: 'Chân', muscles: ['quads', 'hamstrings', 'glutes', 'calves', 'adductors', 'abductors'] },
+  { label: 'Core', muscles: ['core'] },
+]
+
+/** Số set mỗi nhóm cơ: bài có cơ chính thuộc nhóm = 1 set, chỉ cơ phụ = 0,5. Mỗi bài tính 1 lần / nhóm. */
+export function groupSets(sessions: Session[], find: (id: string) => Exercise | undefined): number[] {
+  const out = MUSCLE_GROUPS.map(() => 0)
+  for (const s of sessions) {
+    if (s.status === 'skipped' || s.status === 'active') continue
+    for (const e of s.entries) {
+      const ex = find(e.exerciseId)
+      const n = workingSets(e.sets).length
+      if (!ex || !n) continue
+      MUSCLE_GROUPS.forEach((g, i) => {
+        if (ex.primary.some((m) => g.muscles.includes(m))) out[i] += n
+        else if (ex.secondary.some((m) => g.muscles.includes(m))) out[i] += n * 0.5
+      })
+    }
+  }
+  return out
+}
+
+/** Phút + km chạy mỗi tuần, `weeks` tuần gần nhất (cũ → mới). */
+export function weeklyRun(sessions: Session[], today: string, weeks: number): { start: string; minutes: number; km: number; count: number }[] {
+  const mon = mondayOf(today)
+  return Array.from({ length: weeks }, (_, i) => {
+    const start = addDays(mon, -7 * (weeks - 1 - i))
+    const end = addDays(start, 6)
+    const ss = sessions.filter((s) => s.type === 'run' && s.status !== 'skipped' && s.status !== 'active' && s.date >= start && s.date <= end)
+    return {
+      start,
+      minutes: ss.reduce((a, s) => a + (s.run?.minutes ?? 0), 0),
+      km: Math.round(ss.reduce((a, s) => a + (s.run?.km ?? 0), 0) * 10) / 10,
+      count: ss.length,
+    }
+  })
+}
+
+export interface RangeStats {
+  /** Số buổi đã tập (xong / rút ngắn), mọi loại */
+  done: number
+  /** Số buổi theo kế hoạch tới hôm nay */
+  planned: number
+  prs: number
+  runMinutes: number
+  runKm: number
+}
+
+/** Tổng kết từ `start` tới `today`. */
+export function rangeStats(plan: Plan, sessions: Session[], start: string, today: string, find: (id: string) => Exercise | undefined): RangeStats {
+  const r: RangeStats = { done: 0, planned: 0, prs: 0, runMinutes: 0, runKm: 0 }
+  for (let d = start; d <= today; d = addDays(d, 1)) r.planned += dayActivities(planDayFor(plan, d)).length
+  for (const s of sessions) {
+    if (s.date < start || s.date > today || (s.status !== 'done' && s.status !== 'partial')) continue
+    r.done++
+    if (s.type === 'run') {
+      r.runMinutes += s.run?.minutes ?? 0
+      r.runKm += s.run?.km ?? 0
+    }
+    if (s.type === 'strength') r.prs += sessionRecords(sessions, s, find).length
+  }
+  r.runKm = Math.round(r.runKm * 10) / 10
+  return r
+}
+
+/** Số tuần liền (tính lùi từ tuần này) không bỏ buổi nào theo kế hoạch. Tuần này chỉ tính khi đã có buổi. */
+export function fullWeekStreak(plan: Plan, sessions: Session[], today: string, since: string): number {
+  let n = 0
+  for (let mon = mondayOf(today); mon >= mondayOf(since); mon = addDays(mon, -7)) {
+    const days = weekDays(plan, sessions, mon, today)
+    if (days.some((d) => d.state === 'missed' || d.state === 'skipped')) break
+    if (days.some((d) => d.state === 'done' || d.state === 'partial')) n++
+    else if (mon !== mondayOf(today)) break
+  }
+  return n
+}
+
+/** BMI = kg / m² */
+export function bmi(weight?: number, heightCm?: number): number | undefined {
+  if (!weight || !heightCm) return undefined
+  return Math.round((weight / (heightCm / 100) ** 2) * 10) / 10
+}
+
+/** Nhóm động tác để gom bài ở tab Tiến bộ (theo cơ chính đầu tiên). */
+export const MOVE_GROUPS = [
+  { key: 'push', label: 'Push', hint: 'ngực, vai, tay sau', muscles: ['chest', 'shoulders', 'triceps'] },
+  { key: 'pull', label: 'Pull', hint: 'lưng, xô, tay trước', muscles: ['back', 'lats', 'biceps', 'rear_delts', 'forearms'] },
+  { key: 'legs', label: 'Chân', hint: 'đùi, mông, bắp chân', muscles: ['quads', 'hamstrings', 'glutes', 'calves', 'adductors', 'abductors'] },
+  { key: 'core', label: 'Core', hint: 'bụng, lưng dưới', muscles: ['core'] },
+] as const satisfies readonly { key: string; label: string; hint: string; muscles: readonly Muscle[] }[]
+
+export function moveGroup(ex: Pick<Exercise, 'primary'>): string {
+  const m = ex.primary[0]
+  return MOVE_GROUPS.find((g) => (g.muscles as readonly Muscle[]).includes(m))?.key ?? 'other'
 }

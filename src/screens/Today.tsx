@@ -1,24 +1,15 @@
-import {
-  Check,
-  ChevronDown,
-  Moon,
-  Pencil,
-  Play,
-  Settings2,
-} from "lucide-react";
+import { Check, Pencil, Play, Settings2 } from "lucide-react";
 import { emojiIcon, TYPE_EMOJI, type IconProps } from "../components/icons";
 import { useMemo, useState, type ReactElement } from "react";
 import { DayEditSheet } from "../components/DayEditSheet";
 import { DayLogSheet } from "../components/DayLogSheet";
 import { SessionEditSheet } from "../components/SessionEditSheet";
-import { BodyMap } from "../components/Visual";
-import { Button, Card, Chip, Sheet, cx } from "../components/ui";
+import { Card, Sheet, cx } from "../components/ui";
+import { fmtNum } from "../lib/format";
 import {
-  addDays,
   formatDay,
   formatDuration,
-  formatPace,
-  formatShort,
+  mondayOf,
   todayKey,
   WEEKDAY_LONG,
   WEEKDAY_SHORT,
@@ -31,11 +22,13 @@ import {
   isDeload,
   dayActivities,
   isOverridden,
+  lastPerformance,
   matchActivities,
-  muscleLoad,
   planDayFor,
   runTargetFor,
+  suggest,
   targetSets,
+  weekDays,
   workingSets,
 } from "../lib/training";
 import { runKindLabel } from "../data/runKinds";
@@ -52,8 +45,25 @@ export const TYPE_META: Record<
 > = {
   strength: { label: "Tạ", tone: "accent", Icon: emojiIcon(TYPE_EMOJI.strength, "Tạ") },
   run: { label: "Chạy", tone: "run", Icon: emojiIcon(TYPE_EMOJI.run, "Chạy") },
-  sport: { label: "Đá banh", tone: "sport", Icon: emojiIcon(TYPE_EMOJI.sport, "Đá banh") },
+  sport: { label: "Đá banh", tone: "run", Icon: emojiIcon(TYPE_EMOJI.sport, "Đá banh") },
   rest: { label: "Nghỉ", tone: "mute", Icon: emojiIcon(TYPE_EMOJI.rest, "Nghỉ") },
+};
+
+const BLOCK: Record<DayType, string> = {
+  strength: "var(--lift-b)",
+  run: "var(--run-b)",
+  sport: "var(--run-b)",
+  rest: "var(--card2)",
+};
+const SOFT: Record<DayType, string> = {
+  strength: "var(--lift-2)",
+  run: "var(--run-2)",
+  sport: "var(--run-2)",
+  rest: "var(--card2)",
+};
+const MONTH_LONG = (key: string) => {
+  const [, m, d] = key.split("-").map(Number);
+  return `${d} tháng ${m}`;
 };
 
 export function Today({
@@ -84,28 +94,70 @@ export function Today({
 
   const start = (d?: PlanDay) => openWorkout(startStrength(today, d));
 
+  // Hoạt động trong kế hoạch hôm nay, đánh dấu cái nào đã ghi
+  const acts = dayActivities(day);
+  const matched = matchActivities(day, todays);
+  const mainDone = !!matched[0]?.done;
+  const rest = acts
+    .map((a, i) => ({ a, done: !!matched[i]?.done }))
+    .slice(1)
+    .filter((x) => !x.done)
+    .map((x) => x.a);
+
+  const logActivity = (a: (typeof acts)[number]) =>
+    a.type === "strength"
+      ? start({
+          weekday: weekdayOf(today),
+          type: "strength",
+          title: a.title,
+          items: [],
+        })
+      : setLog({
+          ...(day && a.title === "Chạy tối" ? day : {}),
+          weekday: weekdayOf(today),
+          type: a.type,
+          title: a.title,
+          items: [],
+          checklist: undefined,
+          run:
+            a.type === "run"
+              ? (day?.run && a.title === "Chạy tối"
+                  ? day.run
+                  : { kind: "easy", target: a.target ?? "" })
+              : undefined,
+        });
+
   return (
-    <div className="space-y-4">
-      <header className="flex items-center justify-between">
-        <div className="text-sm text-sub">{formatDay(today)}</div>
-        <div className="flex items-center gap-2">
-          {hasCycle(plan) && (
-            <Chip tone={deload ? "run" : "mute"}>
-              Tuần {week}/{plan.cycleWeeks}
-              {deload ? " · Deload" : ""}
-            </Chip>
-          )}
-          <button
-            onClick={openSettings}
-            className="grid size-9 place-items-center rounded-full bg-card text-sub"
-            aria-label="Cài đặt"
-          >
-            <Settings2 size={17} />
-          </button>
+    <div className="space-y-5">
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[34px] leading-none font-extrabold tracking-tight">
+            {WEEKDAY_LONG[weekdayOf(today)]}
+          </h1>
+          <div className="mt-1.5 text-[17px] text-sub">
+            {MONTH_LONG(today)}
+            {hasCycle(plan) && (
+              <>
+                , tuần {week}/{plan.cycleWeeks}
+                {deload && (
+                  <span className="ml-2 font-bold text-run">Deload</span>
+                )}
+              </>
+            )}
+          </div>
         </div>
+        <button
+          onClick={openSettings}
+          className="grid size-11 place-items-center rounded-full bg-card text-sub"
+          aria-label="Cài đặt"
+        >
+          <Settings2 size={20} />
+        </button>
       </header>
 
       <BackupNudge onOpen={openSettings} />
+
+      <WeekStrip onOpen={setEditDay} />
 
       {active && (
         <ActiveHero
@@ -115,21 +167,9 @@ export function Today({
           onMoveToToday={() => updateSession(active.id, { date: today })}
         />
       )}
-      {todays.length > 0 && (
-        <div className="space-y-2">
-          <div className="text-xs font-bold tracking-wider text-accent uppercase">
-            Hôm nay đã tập 🎉
-          </div>
-          {todays.map((s) => (
-            <DoneCard key={s.id} s={s} onClick={() => setEditSession(s.id)} />
-          ))}
-          <div className="text-center text-[11px] text-mute">
-            Bấm vào buổi để sửa tên, số liệu, bài/set
-          </div>
-        </div>
-      )}
+
       {!active &&
-        !todays.length &&
+        !mainDone &&
         (day && day.type !== "rest" ? (
           <Hero
             date={today}
@@ -140,142 +180,100 @@ export function Today({
             onEdit={() => setEditDay(today)}
           />
         ) : (
-          <div className="hero rounded-3xl p-5">
-            <div className="flex items-start justify-between">
-              <Moon className="text-accent" />
-              <EditBtn onClick={() => setEditDay(today)} />
+          !todays.length && (
+            <div className="rounded-[28px] bg-card p-5">
+              <div className="flex items-start justify-between">
+                <span className="text-4xl">🌙</span>
+                <EditBtn onClick={() => setEditDay(today)} />
+              </div>
+              <div className="mt-3 text-[28px] leading-tight font-extrabold">
+                {day?.title && day.title !== "Nghỉ" ? day.title : "Nghỉ ngơi"}
+              </div>
+              <div className="mt-1 text-[17px] text-sub">
+                Hôm nay không có lịch tập. Muốn tập thì bấm Thêm buổi.
+              </div>
             </div>
-            <div className="mt-2 text-3xl font-extrabold">
-              {day?.title && day.title !== "Nghỉ" ? day.title : "Nghỉ ngơi"}
-            </div>
-            <div className="text-sub">
-              Hôm nay không có lịch tập. Muốn tập thì bấm bên dưới.
-            </div>
-          </div>
+          )
         ))}
 
-      {!active &&
-        day?.type === "strength" &&
-        day.run &&
-        !todays.some((s) => s.type === "run") && (
-          <Card className="flex items-center gap-3">
-            <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-run-soft text-run">
-              <TYPE_META.run.Icon size={22} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-xs font-bold tracking-wider text-run uppercase">
-                Tối nay · chạy
-              </div>
-              <div className="truncate text-sm text-sub">
-                {runTargetFor(plan, day, today)}
-              </div>
-            </div>
-            <Button
-              variant="run"
-              className="min-h-10 shrink-0 px-3 text-sm"
-              onClick={() =>
-                setLog({
-                  ...day,
-                  type: "run",
-                  title: "Chạy tối",
-                  items: [],
-                  checklist: undefined,
-                })
-              }
-            >
-              Ghi
-            </Button>
-          </Card>
-        )}
-
-      {!active &&
-        day &&
-        (() => {
-          const acts = dayActivities(day);
-          const matched = matchActivities(day, todays);
-          return acts.map((a, i) =>
-            !a.extraId || matched[i]?.done ? null : (
-              <Card key={a.extraId} className="flex items-center gap-3">
-                <div
-                  className={cx(
-                    "grid size-11 shrink-0 place-items-center rounded-2xl",
-                    a.type === "run"
-                      ? "bg-run-soft"
-                      : a.type === "sport"
-                        ? "bg-sport-soft"
-                        : "bg-accent-soft",
-                  )}
-                >
-                  {(() => {
-                    const A = TYPE_META[a.type].Icon;
-                    return <A size={22} />;
-                  })()}
-                </div>
+      {!active && rest.length > 0 && (
+        <section>
+          <h2 className="mb-2 px-0.5 text-xl font-extrabold">
+            {mainDone ? "Còn lại hôm nay" : "Thêm trong ngày"}
+          </h2>
+          <div className="divide-y divide-line rounded-3xl bg-card px-4">
+            {rest.map((a, i) => (
+              <div key={i} className="flex items-center gap-3 py-3.5">
+                <span className="text-[28px] leading-none">
+                  {TYPE_EMOJI[a.type]}
+                </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold tracking-wider text-sub uppercase">
-                    Thêm hôm nay
-                  </div>
-                  <div className="truncate font-semibold">{a.title}</div>
-                  {a.target && (
-                    <div className="truncate text-sm text-sub">{a.target}</div>
+                  <div className="truncate text-[17px] font-bold">{a.title}</div>
+                  {(a.title === "Chạy tối" && day
+                    ? runTargetFor(plan, day, today)
+                    : a.target) && (
+                    <div className="truncate text-[15px] text-sub">
+                      {a.title === "Chạy tối" && day
+                        ? runTargetFor(plan, day, today)
+                        : a.target}
+                    </div>
                   )}
                 </div>
-                <Button
-                  variant={a.type === "run" ? "run" : "primary"}
-                  className={cx(
-                    "min-h-10 shrink-0 px-3 text-sm",
-                    a.type === "sport" && "!bg-sport",
-                  )}
-                  onClick={() =>
-                    a.type === "strength"
-                      ? start({
-                          weekday: day.weekday,
-                          type: "strength",
-                          title: a.title,
-                          items: [],
-                        })
-                      : setLog({
-                          weekday: day.weekday,
-                          type: a.type,
-                          title: a.title,
-                          items: [],
-                          run:
-                            a.type === "run"
-                              ? { kind: "easy", target: a.target ?? "" }
-                              : undefined,
-                        })
-                  }
+                <button
+                  onClick={() => logActivity(a)}
+                  className="h-11 shrink-0 rounded-full px-5 text-[15px] font-bold text-white active:scale-95"
+                  style={{ background: BLOCK[a.type] }}
                 >
                   {a.type === "strength" ? "Bắt đầu" : "Ghi"}
-                </Button>
-              </Card>
-            ),
-          );
-        })()}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {todays.length > 0 && (
+        <section>
+          <h2 className="mb-2 px-0.5 text-xl font-extrabold">
+            Đã xong hôm nay 🎉
+          </h2>
+          <div className="divide-y divide-line rounded-3xl bg-card px-4">
+            {todays.map((s) => (
+              <DoneRow key={s.id} s={s} onClick={() => setEditSession(s.id)} />
+            ))}
+          </div>
+          <p className="mt-2 px-0.5 text-[15px] text-sub">
+            Bấm vào buổi để sửa số liệu.
+          </p>
+        </section>
+      )}
 
       {!active && (
-        <div className="flex justify-center gap-2 text-sm">
+        <div className="grid grid-cols-2 gap-2">
           <button
             onClick={() => setAddOpen(true)}
-            className="flex items-center gap-1 rounded-full bg-card px-4 py-2 font-semibold text-ink active:scale-95"
+            className="h-13 rounded-2xl bg-card text-base font-bold active:scale-[0.98]"
           >
             + Thêm buổi
           </button>
           <button
             onClick={() => setPickOther(!pickOther)}
-            className="rounded-full px-3 py-2 text-sub active:bg-card"
+            className={cx(
+              "h-13 rounded-2xl text-base font-bold active:scale-[0.98]",
+              pickOther ? "bg-ink text-bg" : "bg-card",
+            )}
           >
-            ⇄ Đổi buổi hôm nay
+            ⇄ Đổi buổi
           </button>
         </div>
       )}
 
       {pickOther && (
-        <Card>
-          <div className="mb-2 text-sm text-sub">
-            Đổi buổi hôm nay thành buổi của ngày (Lịch tuần cũng đổi theo):
+        <div className="rounded-3xl bg-card p-4">
+          <div className="mb-3 text-[15px] text-sub">
+            Hôm nay tập buổi nào? Lịch tuần cũng đổi theo.
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             {plan.days
               .filter((d) => d.type !== "rest")
               .map((d) => (
@@ -285,21 +283,19 @@ export function Today({
                     setPickOther(false);
                     setDayOverride(today, { ...d, items: [...d.items] });
                   }}
-                  className="flex items-center justify-between rounded-xl bg-card2 px-3 py-2.5 text-left text-sm"
+                  className="flex items-center gap-3 rounded-2xl bg-card2 px-3.5 py-3 text-left active:scale-[0.98]"
                 >
-                  <span>
-                    <span className="text-mute">
-                      {WEEKDAY_LONG[d.weekday]} ·{" "}
-                    </span>
+                  <span className="text-2xl">{TYPE_EMOJI[d.type]}</span>
+                  <span className="min-w-0 flex-1 truncate text-base font-bold">
                     {d.title}
                   </span>
-                  <Chip tone={TYPE_META[d.type].tone}>
-                    {TYPE_META[d.type].label}
-                  </Chip>
+                  <span className="text-sm text-sub">
+                    {WEEKDAY_LONG[d.weekday]}
+                  </span>
                 </button>
               ))}
           </div>
-        </Card>
+        </div>
       )}
 
       <Sheet
@@ -307,10 +303,10 @@ export function Today({
         onClose={() => setAddOpen(false)}
         title="Thêm buổi hôm nay"
       >
-        <div className="space-y-3">
-          <p className="text-sm text-sub">
-            Vd. sáng đã tập tạ, tối chạy thêm → chọn Chạy. Buổi mới được lưu
-            cùng ngày, không ảnh hưởng buổi đã tập.
+        <div className="space-y-4">
+          <p className="text-[15px] text-sub">
+            Ví dụ sáng đã tập tạ, tối chạy thêm thì chọn Chạy. Buổi mới lưu cùng
+            ngày, không ảnh hưởng buổi đã tập.
           </p>
           <div className="grid grid-cols-3 gap-2">
             {(
@@ -319,53 +315,51 @@ export function Today({
                 ["run", "Chạy"],
                 ["sport", "Đá banh"],
               ] as const
-            ).map(([t, label]) => {
-              const M = TYPE_META[t];
-              return (
-                <button
-                  key={t}
-                  onClick={() => {
-                    setAddOpen(false);
-                    if (t === "strength") start(undefined);
-                    else
-                      setLog({
-                        weekday: weekdayOf(today),
-                        type: t,
-                        title: label,
-                        items: [],
-                        run:
-                          t === "run" ? { kind: "easy", target: "" } : undefined,
-                      });
-                  }}
-                  className="flex flex-col items-center gap-1.5 rounded-2xl bg-card2 py-4 text-sm font-semibold active:scale-95"
-                >
-                  <M.Icon size={28} />
-                  {label}
-                </button>
-              );
-            })}
+            ).map(([t, label]) => (
+              <button
+                key={t}
+                onClick={() => {
+                  setAddOpen(false);
+                  if (t === "strength") start(undefined);
+                  else
+                    setLog({
+                      weekday: weekdayOf(today),
+                      type: t,
+                      title: label,
+                      items: [],
+                      run:
+                        t === "run" ? { kind: "easy", target: "" } : undefined,
+                    });
+                }}
+                className="flex flex-col items-center gap-2 rounded-2xl py-4 text-base font-bold active:scale-95"
+                style={{ background: SOFT[t] }}
+              >
+                <span className="text-3xl leading-none">{TYPE_EMOJI[t]}</span>
+                {label}
+              </button>
+            ))}
           </div>
           {plan.days.some((d) => d.type === "strength") && (
             <div>
-              <div className="mb-1.5 text-xs text-mute">
-                Hoặc tập tạ theo buổi trong kế hoạch:
+              <div className="mb-2 text-base font-bold">
+                Hoặc tập tạ theo buổi trong kế hoạch
               </div>
-              <div className="grid gap-1.5">
+              <div className="grid gap-2">
                 {plan.days
                   .filter((d) => d.type === "strength")
                   .map((d) => (
                     <button
                       key={d.weekday}
                       onClick={() => (setAddOpen(false), start(d))}
-                      className="flex items-center justify-between rounded-xl bg-card2 px-3 py-2.5 text-left text-sm"
+                      className="flex items-center gap-3 rounded-2xl bg-card2 px-3.5 py-3 text-left"
                     >
-                      <span>
-                        <span className="text-mute">
-                          {WEEKDAY_LONG[d.weekday]} ·{" "}
-                        </span>
+                      <span className="min-w-0 flex-1 truncate text-base font-bold">
                         {d.title}
                       </span>
-                      <Play size={15} className="text-accent" />
+                      <span className="text-sm text-sub">
+                        {WEEKDAY_LONG[d.weekday]}
+                      </span>
+                      <Play size={18} className="text-accent" />
                     </button>
                   ))}
               </div>
@@ -374,7 +368,6 @@ export function Today({
         </div>
       </Sheet>
 
-      <Upcoming onEdit={setEditDay} />
       {log !== null && (
         <DayLogSheet open onClose={() => setLog(null)} date={today} day={log} />
       )}
@@ -392,7 +385,7 @@ export function Today({
   );
 }
 
-/** Thẻ lớn buổi hôm nay: tên to, hình cơ (tạ) hoặc mục tiêu chạy, 3 con số, 1 nút. */
+/** Thẻ màu buổi hôm nay: tên to, 3 con số, danh sách bài kèm mức tạ gợi ý, 1 nút. */
 function Hero({
   date,
   day,
@@ -410,167 +403,156 @@ function Hero({
 }) {
   const plan = useStore((s) => s.plan);
   const ex = useStore((s) => s.ex);
-  const [showList, setShowList] = useState(false);
-  const meta = TYPE_META[day.type];
-  const tint =
-    day.type === "run"
-      ? "var(--run)"
-      : day.type === "sport"
-        ? "var(--sport)"
-        : "var(--accent)";
-  const tintText =
-    day.type === "run"
-      ? "text-run"
-      : day.type === "sport"
-        ? "text-sport"
-        : "text-accent";
+  const sessions = useStore((s) => s.sessions);
+  const strength = day.type === "strength";
   const sets = day.items.reduce((a, it) => a + targetSets(plan, it, date), 0);
   const mins = estimateMinutes(plan, day, date, ex);
-  const load = muscleLoad(
-    day.items.map((it) => ({
-      exerciseId: it.exerciseId,
-      sets: targetSets(plan, it, date),
-    })),
-    ex,
-  );
+  const deload = isDeload(plan, date);
   const { main, sub } = splitTitle(day.title);
-  const stats: [string, string][] =
-    day.type === "strength"
-      ? [
-          [String(day.items.length), "bài"],
-          [String(sets), "set"],
-          [mins ? `~${mins}'` : "–", "phút"],
-        ]
-      : [];
-  // Ngày tạ có chạy tối: chạy hiện ở thẻ riêng bên dưới, không lẫn vào thẻ tạ
-  const runTarget =
-    day.type === "strength" ? undefined : runTargetFor(plan, day, date);
+  const runTarget = strength ? undefined : runTargetFor(plan, day, date);
+  const rows = useMemo(
+    () =>
+      day.items.map((it) => {
+        const e = ex(it.exerciseId);
+        const last = lastPerformance(sessions, it.exerciseId, {
+          beforeDate: date,
+        });
+        const sug = e ? suggest(e, it, last, deload) : undefined;
+        const n = targetSets(plan, it, date);
+        const reps =
+          it.repMax === 0
+            ? "max"
+            : sug && sug.progress !== "new"
+              ? String(sug.reps)
+              : it.repMin === it.repMax
+                ? String(it.repMin)
+                : `${it.repMin}–${it.repMax}`;
+        return {
+          id: it.id,
+          name: e?.name ?? it.exerciseId,
+          weight: sug?.progress !== "new" ? sug?.weight : undefined,
+          up: sug?.progress === "up",
+          sets: n,
+          reps: e?.mode === "time" ? `${reps}s` : reps,
+        };
+      }),
+    [day.items, ex, sessions, date, deload, plan],
+  );
 
   return (
     <div
-      className="hero rounded-3xl p-5"
-      style={{ ["--hero" as string]: tint }}
+      className="rounded-[28px] px-5 pt-5 pb-5 text-white"
+      style={{ background: BLOCK[day.type] }}
     >
-      <div
-        className={cx(
-          "flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase",
-          tintText,
-        )}
-      >
-        <meta.Icon size={14} /> Buổi hôm nay
-        {overridden && (
-          <span className="rounded-full bg-card2 px-2 py-0.5 text-[10px] text-sub normal-case">
-            đã đổi riêng
-          </span>
-        )}
+      <div className="flex items-center gap-2 text-base font-semibold opacity-90">
+        <span className="text-xl leading-none">{TYPE_EMOJI[day.type]}</span>
+        {overridden ? "Hôm nay, đã đổi" : "Buổi hôm nay"}
         <span className="flex-1" />
-        <EditBtn onClick={onEdit} />
+        <EditBtn onClick={onEdit} onColor />
       </div>
-      <div className="mt-1.5 text-4xl leading-[1.05] font-extrabold tracking-tight">
+      <div className="mt-2 text-[34px] leading-[1.05] font-extrabold tracking-tight">
         {main}
       </div>
-      {sub && <div className="mt-1 text-lg text-sub">{sub}</div>}
+      {sub && <div className="mt-1 text-lg opacity-85">{sub}</div>}
 
-      {day.type === "strength" && day.items.length > 0 && (
-        <button
-          onClick={() => setShowList(!showList)}
-          className="mt-3 grid w-full place-items-center"
-          aria-label="Xem danh sách bài"
-        >
-          <BodyMap load={load} width={230} />
-        </button>
+      {strength && day.items.length > 0 && (
+        <div className="mt-4 flex gap-6">
+          {(
+            [
+              [String(day.items.length), "bài"],
+              [String(sets), "set"],
+              [mins ? `~${mins}` : "–", "phút"],
+            ] as const
+          ).map(([v, k]) => (
+            <div key={k} className="leading-none">
+              <span className="num text-[30px]">{v}</span>
+              <span className="ml-1 text-base font-semibold opacity-80">{k}</span>
+            </div>
+          ))}
+        </div>
       )}
 
       {runTarget && (
-        <div className="mt-4 rounded-2xl bg-run-soft px-4 py-3 text-lg font-semibold text-run">
-          {runTarget}
-        </div>
+        <div className="mt-3 text-lg leading-snug font-semibold opacity-95">{runTarget}</div>
       )}
-
-      {stats.length > 0 && (
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          {stats.map(([v, k]) => (
-            <div key={k} className="rounded-2xl bg-card2/70 py-2">
-              <div className="text-xl font-extrabold tnum">{v}</div>
-              <div className="text-[11px] text-mute">{k}</div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {day.type === "strength" && day.items.length > 0 && (
-        <button
-          onClick={() => setShowList(!showList)}
-          className="mt-3 flex w-full items-center justify-center gap-1 text-sm text-sub"
-        >
-          {showList ? "Ẩn danh sách bài" : "Xem danh sách bài"}{" "}
-          <ChevronDown
-            size={15}
-            className={cx("transition", showList && "rotate-180")}
-          />
-        </button>
-      )}
-      {showList && (
-        <div className="mt-2 space-y-1.5">
-          {day.items.map((it) => (
-            <div
-              key={it.id}
-              className="flex justify-between gap-3 rounded-xl bg-card2/70 px-3 py-2 text-sm"
-            >
-              <span className="truncate">
-                {ex(it.exerciseId)?.name ?? it.exerciseId}
-              </span>
-              <span className="shrink-0 text-sub tnum">
-                {targetSets(plan, it, date)} ×{" "}
-                {it.repMax === 0
-                  ? "max"
-                  : it.repMin === it.repMax
-                    ? it.repMin
-                    : `${it.repMin}–${it.repMax}`}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {day.checklist && day.type !== "strength" && (
-        <ul className="mt-4 space-y-1.5 text-sm text-sub">
+      {day.checklist && !strength && (
+        <ul className="mt-3 space-y-1.5 text-base opacity-90">
           {day.checklist.map((c) => (
             <li key={c} className="flex gap-2">
-              <span className={tintText}>•</span>
+              <span>•</span>
               {c}
             </li>
           ))}
         </ul>
       )}
 
-      <div className="mt-5">
-        {day.type === "strength" ? (
-          <Button
-            variant="primary"
-            className="h-14 w-full rounded-2xl text-base font-bold"
-            onClick={onStart}
-          >
-            <Play size={20} /> Bắt đầu buổi tập
-          </Button>
+      <button
+        onClick={strength ? onStart : onLog}
+        className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[17px] font-extrabold active:scale-[0.98]"
+        style={{ color: BLOCK[day.type] }}
+      >
+        {strength ? (
+          <>
+            <Play size={20} fill="currentColor" /> Bắt đầu buổi tập
+          </>
         ) : (
-          <Button
-            variant={day.type === "run" ? "run" : "primary"}
-            className={cx(
-              "h-14 w-full rounded-2xl text-base font-bold",
-              day.type === "sport" && "!bg-sport",
-            )}
-            onClick={onLog}
-          >
-            <Check size={20} /> Ghi kết quả
-          </Button>
+          <>
+            <Check size={22} strokeWidth={3} /> Ghi kết quả
+          </>
         )}
-      </div>
+      </button>
+
+      {strength && rows.length > 0 && (
+        <div
+          className="mt-4 divide-y rounded-2xl px-3.5"
+          style={{
+            background: "rgb(0 0 0 / 0.16)",
+            borderColor: "rgb(255 255 255 / 0.12)",
+          }}
+        >
+          {rows.map((r) => (
+            <div
+              key={r.id}
+              className="flex items-center gap-3 py-2.5"
+              style={{ borderColor: "rgb(255 255 255 / 0.12)" }}
+            >
+              <span className="line-clamp-2 min-w-0 flex-1 text-base leading-snug font-semibold">
+                {r.name}
+              </span>
+              <span className="shrink-0 text-right leading-none whitespace-nowrap">
+                {r.weight ? (
+                  <>
+                    <span className="num text-lg">{kgText(r.weight)}</span>
+                    <span className="text-[15px] opacity-80"> kg</span>
+                    {r.up && <span className="ml-0.5 text-[15px]">▲</span>}
+                    <span className="ml-2 text-[15px] opacity-80">
+                      {r.sets} × {r.reps}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[15px] font-semibold opacity-90">
+                    {r.sets} × {r.reps}
+                  </span>
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {strength && rows.some((r) => r.weight) && (
+        <div className="mt-2.5 text-[15px] opacity-85">
+          Mức tạ gợi ý theo lần trước. ▲ là lần này nên tăng.
+        </div>
+      )}
+
+
     </div>
   );
 }
 
-/** Đang có buổi dở: tên buổi, hình cơ của buổi, tiến độ, nút Tiếp tục. */
+const kgText = (v: number) => fmtNum(v, 2);
+
+/** Đang có buổi dở: tên buổi, tiến độ, bài tiếp theo, nút Tiếp tục. */
 function ActiveHero({
   s,
   today,
@@ -583,17 +565,6 @@ function ActiveHero({
   onMoveToToday: () => void;
 }) {
   const ex = useStore((st) => st.ex);
-  const load = useMemo(
-    () =>
-      muscleLoad(
-        s.entries.map((e) => ({
-          exerciseId: e.exerciseId,
-          sets: e.sets.length,
-        })),
-        ex,
-      ),
-    [s.entries, ex],
-  );
   const { main, sub } = splitTitle(s.title);
   const doneSets = s.entries.reduce(
     (a, e) => a + e.sets.filter((x) => x.done).length,
@@ -606,78 +577,75 @@ function ActiveHero({
   const next = s.entries.find((e) => e.sets.some((x) => !x.done));
   const mins = s.startedAt ? Math.round((Date.now() - s.startedAt) / 60000) : 0;
   return (
-    <div className="hero rounded-3xl p-5">
-      <div className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-accent uppercase">
-        <span className="size-2 animate-pulse rounded-full bg-accent" /> Đang
+    <div
+      className="rounded-[28px] p-5 text-white"
+      style={{ background: "var(--lift-b)" }}
+    >
+      <div className="flex items-center gap-2 text-base font-semibold">
+        <span className="size-2.5 animate-pulse rounded-full bg-white" /> Đang
         tập
       </div>
       {s.date !== today && (
-        <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-sport-soft px-3 py-2 text-sm text-sport">
+        <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white/15 px-3 py-2 text-[15px]">
           <span>Buổi này đang ghi cho {formatDay(s.date)}.</span>
-          <button onClick={onMoveToToday} className="shrink-0 font-semibold">
+          <button onClick={onMoveToToday} className="shrink-0 font-bold">
             Tính là hôm nay
           </button>
         </div>
       )}
-      <div className="mt-1.5 text-4xl leading-[1.05] font-extrabold tracking-tight">
+      <div className="mt-2 text-[34px] leading-[1.05] font-extrabold tracking-tight">
         {main}
       </div>
-      {sub && <div className="mt-1 text-lg text-sub">{sub}</div>}
-      {s.entries.length > 0 && (
-        <button
-          onClick={onOpen}
-          className="mt-3 grid w-full place-items-center"
-          aria-label="Tiếp tục"
-        >
-          <BodyMap load={load} width={230} />
-        </button>
-      )}
-      <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+      {sub && <div className="mt-1 text-lg opacity-85">{sub}</div>}
+      <div className="mt-4 flex gap-6">
         {(
           [
-            [`${doneEx}/${s.entries.length}`, "bài xong"],
+            [`${doneEx}/${s.entries.length}`, "bài"],
             [`${doneSets}/${totalSets}`, "set"],
-            [`${mins}'`, "đã tập"],
+            [String(mins), "phút"],
           ] as const
         ).map(([v, k]) => (
-          <div key={k} className="rounded-2xl bg-card2/70 py-2">
-            <div className="text-xl font-extrabold tnum">{v}</div>
-            <div className="text-[11px] text-mute">{k}</div>
+          <div key={k} className="leading-none">
+            <span className="num text-[30px]">{v}</span>
+            <span className="ml-1 text-base font-semibold opacity-80">{k}</span>
           </div>
         ))}
       </div>
-      <div className="mt-3 h-2 overflow-hidden rounded-full bg-card2">
+      <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/20">
         <div
-          className="h-full rounded-full bg-accent"
+          className="h-full rounded-full bg-white"
           style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }}
         />
       </div>
       {next && (
-        <div className="mt-2 text-center text-sm text-sub">
-          Tiếp theo:{" "}
-          <span className="font-semibold text-ink">
+        <div className="mt-3 text-[17px]">
+          <span className="opacity-80">Tiếp theo: </span>
+          <span className="font-bold">
             {ex(next.exerciseId)?.name ?? next.exerciseId}
           </span>
         </div>
       )}
-      <Button
-        variant="primary"
-        className="mt-4 h-14 w-full rounded-2xl text-base font-bold"
+      <button
         onClick={onOpen}
+        className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[17px] font-extrabold active:scale-[0.98]"
+        style={{ color: "var(--lift-b)" }}
       >
-        <Play size={20} /> Tiếp tục buổi tập
-      </Button>
+        <Play size={20} fill="currentColor" /> Tiếp tục buổi tập
+      </button>
     </div>
   );
 }
 
-function EditBtn({ onClick }: { onClick: () => void }) {
+function EditBtn({ onClick, onColor }: { onClick: () => void; onColor?: boolean }) {
   return (
     <button
       onClick={onClick}
-      className="flex items-center gap-1 rounded-full bg-card2/80 px-2.5 py-1 text-[11px] font-semibold text-sub normal-case tracking-normal"
+      className={cx(
+        "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-semibold",
+        onColor ? "bg-white/20 text-white" : "bg-card2 text-sub",
+      )}
     >
-      <Pencil size={12} /> Sửa
+      <Pencil size={15} /> Sửa
     </button>
   );
 }
@@ -688,52 +656,75 @@ function splitTitle(t: string): { main: string; sub?: string } {
   return m ? { main: m[1], sub: m[2] } : { main: t };
 }
 
+/** Tóm tắt 1 buổi đã lưu: "48 phút, 18 set" / "Easy, 5.2 km, 32 phút" */
+function sessionSummary(s: Session): string {
+  const sets = s.entries.reduce((a, e) => a + workingSets(e.sets).length, 0);
+  const parts: string[] = [];
+  const kind = s.run?.kind ? runKindLabel(s.run.kind) : undefined;
+  if (kind) parts.push(kind);
+  if (s.run?.km) parts.push(`${fmtNum(s.run.km)} km`);
+  if (s.run?.minutes) parts.push(`${s.run.minutes} phút`);
+  if (s.startedAt && s.endedAt && s.type === "strength")
+    parts.push(formatDuration(s.endedAt - s.startedAt));
+  if (sets) parts.push(`${sets} set`);
+  if (s.status === "partial") parts.push("rút ngắn");
+  if (s.status === "skipped") parts.push("đã bỏ");
+  return parts.join(", ");
+}
+
+function DoneRow({ s, onClick }: { s: Session; onClick: () => void }) {
+  const skipped = s.status === "skipped";
+  return (
+    <button
+      onClick={onClick}
+      className="flex w-full items-center gap-3 py-3.5 text-left"
+    >
+      <span className="text-[28px] leading-none">{TYPE_EMOJI[s.type]}</span>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[17px] font-bold">
+          {s.type === "run" && s.run?.kind
+            ? `Chạy ${runKindLabel(s.run.kind) ?? ""}`
+            : s.title}
+        </div>
+        <div className="truncate text-[15px] text-sub">{sessionSummary(s)}</div>
+      </div>
+      <span
+        className="grid size-9 shrink-0 place-items-center rounded-full text-white"
+        style={{
+          background: skipped ? "var(--line)" : BLOCK[s.type],
+        }}
+      >
+        <Check size={20} strokeWidth={3} />
+      </span>
+    </button>
+  );
+}
+
 export function DoneCard({ s, onClick }: { s: Session; onClick?: () => void }) {
   const ex = useStore((st) => st.ex);
-  const meta = TYPE_META[s.type];
-  const sets = s.entries.reduce((a, e) => a + workingSets(e.sets).length, 0);
-  const status =
-    s.status === "done"
-      ? "Hoàn thành"
-      : s.status === "partial"
-        ? "Rút ngắn"
-        : s.status === "skipped"
-          ? "Đã bỏ"
-          : "Đang tập";
   return (
     <Card onClick={onClick}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <meta.Icon size={16} className="shrink-0 text-mute" />
-          <span className="truncate font-semibold">{s.title}</span>
+      <div className="flex items-center gap-3">
+        <span className="text-2xl leading-none">{TYPE_EMOJI[s.type]}</span>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[17px] font-bold">{s.title}</div>
+          <div className="text-[15px] text-sub">{sessionSummary(s)}</div>
         </div>
-        <Chip tone={s.status === "skipped" ? "bad" : "accent"}>{status}</Chip>
-      </div>
-      <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-sub tnum">
-        {s.startedAt && s.endedAt && s.type === "strength" && (
-          <span>{formatDuration(s.endedAt - s.startedAt)}</span>
-        )}
-        {sets > 0 && <span>{sets} set</span>}
-        {s.run?.kind && <span>{runKindLabel(s.run.kind)}</span>}
-        {s.run?.minutes && <span>{s.run.minutes}'</span>}
-        {s.run?.km && <span>{s.run.km} km</span>}
-        {s.run?.paceSec && <span>{formatPace(s.run.paceSec)}</span>}
-        {s.feel && <span>Cảm giác {s.feel}/5</span>}
       </div>
       {s.entries.length > 0 && (
-        <div className="mt-2 text-xs text-mute">
+        <div className="mt-2 text-[15px] text-sub">
           {s.entries
             .slice(0, 6)
             .map((e) => {
               const ws = workingSets(e.sets);
               const top = Math.max(...ws.map((x) => x.weight ?? 0));
-              return `${ex(e.exerciseId)?.name ?? e.exerciseId}${top ? ` ${top}kg` : ""}`;
+              return `${ex(e.exerciseId)?.name ?? e.exerciseId}${top ? ` ${fmtNum(top, 2)} kg` : ""}`;
             })
-            .join(" · ")}
-          {s.entries.length > 6 && " …"}
+            .join(", ")}
+          {s.entries.length > 6 && "…"}
         </div>
       )}
-      {s.note && <div className="mt-1 text-xs text-sub italic">{s.note}</div>}
+      {s.note && <div className="mt-1 text-[15px] text-sub italic">{s.note}</div>}
     </Card>
   );
 }
@@ -749,71 +740,76 @@ function BackupNudge({ onOpen }: { onOpen: () => void }) {
   return (
     <button
       onClick={onOpen}
-      className="w-full rounded-xl bg-sport-soft px-3 py-2.5 text-left text-sm text-sport"
+      className="w-full rounded-2xl bg-bad-soft px-4 py-3 text-left text-[15px] font-semibold text-bad"
     >
-      {last ? `Đã ${days} ngày chưa sao lưu` : "Chưa sao lưu lần nào"} · dữ liệu
-      đang chỉ nằm trên máy này. Bấm để sao lưu.
+      {last ? `Đã ${days} ngày chưa sao lưu.` : "Chưa sao lưu lần nào."} Dữ liệu
+      đang chỉ nằm trên máy này, bấm để sao lưu.
     </button>
   );
 }
 
-function Upcoming({ onEdit }: { onEdit: (date: string) => void }) {
+/** Dải 7 ngày tuần này: emoji buổi, nền màu khi đã tập, viền hôm nay. Bấm để sửa ngày. */
+function WeekStrip({ onOpen }: { onOpen: (date: string) => void }) {
   const plan = useStore((s) => s.plan);
+  const sessions = useStore((s) => s.sessions);
   const today = todayKey();
-  const next = [1, 2, 3, 4]
-    .map((i) => addDays(today, i))
-    .map((d) => ({ d, day: planDayFor(plan, d) }));
+  const days = useMemo(
+    () => weekDays(plan, sessions, mondayOf(today), today),
+    [plan, sessions, today],
+  );
+  const segs = days.flatMap((d) => matchActivities(d.plan, d.sessions));
+  const done = segs.filter((a) => a.done).length;
   return (
-    <div>
-      <div className="mb-2 text-xs font-medium text-mute uppercase">
-        Sắp tới
+    <div className="rounded-3xl bg-card px-3 pt-3.5 pb-3">
+      <div className="mb-3 flex items-baseline justify-between px-1">
+        <span className="text-lg font-extrabold">Tuần này</span>
+        <span className="text-base text-sub">
+          <span className="num text-xl text-ink">{done}</span>/{segs.length} buổi
+        </span>
       </div>
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-        {next.map(({ d, day }) => {
-          const meta = TYPE_META[day?.type ?? "rest"];
-          const bg =
-            day?.type === "run"
-              ? "bg-run-soft text-run"
-              : day?.type === "sport"
-                ? "bg-sport-soft text-sport"
-                : day?.type === "strength"
-                  ? "bg-accent-soft text-accent"
-                  : "bg-card2 text-mute";
+      <div className="grid grid-cols-7 gap-1.5">
+        {days.map((d) => {
+          const acts = matchActivities(d.plan, d.sessions);
+          const first = acts[0];
+          const isDone = d.state === "done" || d.state === "partial";
+          const missed = d.state === "missed" || d.state === "skipped";
+          const isToday = d.date === today;
           return (
             <button
-              key={d}
-              onClick={() => onEdit(d)}
-              className="w-28 shrink-0 rounded-2xl bg-card p-3 text-left"
+              key={d.date}
+              onClick={() => onOpen(d.date)}
+              className="flex flex-col items-center gap-1"
             >
-              <div className="flex gap-1">
-                <div
-                  className={cx("grid size-8 place-items-center rounded-xl", bg)}
-                >
-                  <meta.Icon size={16} />
-                </div>
-                {dayActivities(day)
-                  .slice(1)
-                  .map((a, i) => {
-                    const A = TYPE_META[a.type].Icon;
-                    return (
-                      <div
-                        key={i}
-                        className="grid size-8 place-items-center rounded-xl bg-card2"
-                      >
-                        <A size={16} />
-                      </div>
-                    );
-                  })}
-              </div>
-              <div className="mt-2 text-[11px] text-mute">
-                {WEEKDAY_SHORT[weekdayOf(d)]} · {formatShort(d)}
-              </div>
-              <div className="line-clamp-2 text-sm leading-snug font-semibold">
-                {day ? splitTitle(day.title).main : "Nghỉ"}
-              </div>
-              {isOverridden(plan, d) && (
-                <div className="mt-0.5 text-[10px] text-accent">đã đổi riêng</div>
-              )}
+              <span
+                className={cx(
+                  "text-sm font-semibold",
+                  isToday ? "font-extrabold text-ink" : "text-sub",
+                )}
+              >
+                {WEEKDAY_SHORT[weekdayOf(d.date)]}
+              </span>
+              <span
+                className={cx(
+                  "grid h-12 w-full place-items-center rounded-2xl text-[22px] leading-none",
+                  isToday && "ring-2 ring-ink ring-inset",
+                )}
+                style={{
+                  background: isDone
+                    ? SOFT[first?.type ?? "strength"]
+                    : missed
+                      ? "var(--bad-soft)"
+                      : "var(--card2)",
+                }}
+              >
+                {first ? (
+                  <span className={cx(!isDone && !isToday && "opacity-45")}>
+                    {TYPE_EMOJI[first.type]}
+                  </span>
+                ) : (
+                  <span className="text-base text-mute">–</span>
+                )}
+              </span>
+              <span className="num text-[15px]">{fromKeyDay(d.date)}</span>
             </button>
           );
         })}
@@ -821,6 +817,8 @@ function Upcoming({ onEdit }: { onEdit: (date: string) => void }) {
     </div>
   );
 }
+
+const fromKeyDay = (key: string) => Number(key.slice(8));
 
 export function groupBy<T>(
   arr: T[],

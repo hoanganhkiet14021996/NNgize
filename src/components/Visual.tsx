@@ -236,8 +236,10 @@ export function Bars({
             className="flex-1 rounded-md"
             style={{
               height: `${Math.max(4, (v / max) * 100)}%`,
-              background: color,
-              opacity: dim?.(i) ? 0.4 : 1,
+              // Cột mờ = pha màu với nền thẻ (không dùng opacity: tránh ra màu xám/tím)
+              background: dim?.(i)
+                ? `color-mix(in oklab, ${color} 40%, var(--card))`
+                : color,
             }}
           />
         ))}

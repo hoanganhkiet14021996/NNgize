@@ -141,3 +141,42 @@ describe('nhiều hoạt động 1 ngày', () => {
     expect(m[1].title).toBe('Đá banh tối')
   })
 })
+
+describe('tab Tiến bộ', () => {
+  const t = async () => await import('./training')
+  test('kỷ lục / đứng yên', async () => {
+    const { exerciseTrend } = await t()
+    const h = (vals: number[]) => exerciseHistory(vals.map((w, i) => sess('x' + i, `2026-11-0${i + 1}`, [[w, 8]])), 'bench_press')
+    expect(exerciseTrend(h([60]), 'weight').status).toBe('new')
+    expect(exerciseTrend(h([60, 62.5]), 'weight').status).toBe('pr')
+    expect(exerciseTrend(h([60, 62.5, 62.5]), 'weight').status).toBe('steady')
+    expect(exerciseTrend(h([60, 62.5, 60, 62.5, 62.5]), 'weight')).toEqual({ status: 'stalled', flat: 3 })
+  })
+  test('kỷ lục của buổi (dữ liệu)', async () => {
+    const { sessionRecords } = await t()
+    const ss = [sess('a', '2026-11-01', [[60, 8]]), sess('b', '2026-11-08', [[62.5, 6], [62.5, 8]])]
+    expect(sessionRecords(ss, ss[1], (id) => findExercise(id))).toEqual([{ exerciseId: 'bench_press', kind: 'weight', weight: 62.5, reps: 8, prevWeight: 60 }])
+    expect(sessionRecords(ss, ss[0], (id) => findExercise(id))).toEqual([])
+  })
+  test('set theo nhóm cơ: cơ phụ = nửa, mỗi bài 1 lần', async () => {
+    const { groupSets, MUSCLE_GROUPS } = await t()
+    const g = groupSets([sess('a', '2026-11-01', [[60, 8], [60, 8], [60, 8]])], (id) => findExercise(id))
+    const i = (l: string) => MUSCLE_GROUPS.findIndex((x) => x.label === l)
+    expect(g[i('Ngực')]).toBe(3)
+    expect(g[i('Chân')]).toBe(0)
+    expect(g[i('Tay sau')]).toBe(bench.secondary.includes('triceps') ? 1.5 : 0)
+  })
+  test('BMI', async () => {
+    const { bmi } = await t()
+    expect(bmi(70, 175)).toBe(22.9)
+    expect(bmi(70)).toBeUndefined()
+  })
+})
+
+test('nhóm động tác', async () => {
+  const { moveGroup } = await import('./training')
+  expect(moveGroup(findExercise('bench_press')!)).toBe('push')
+  expect(moveGroup(findExercise('lat_pulldown')!)).toBe('pull')
+  expect(moveGroup(findExercise('back_squat')!)).toBe('legs')
+  expect(moveGroup(findExercise('dead_bug')!)).toBe('core')
+})

@@ -1,48 +1,64 @@
 @import 'tailwindcss';
 
-/* Bảng màu NNgize: nền gần đen + xanh chanh "năng lượng". Mọi màu qua biến.
+/* Bảng màu NNgize: mỗi loại buổi một gam. Tạ = cổ vịt (--accent), chạy + đá banh = xanh dương (--run),
+   vàng (--pr) chỉ cho kỷ lục, nâu (--bad/--sport) chỉ cho cảnh báo. Chữ = mực xanh đậm.
    Mặc định tối; html[data-theme='light'] = sáng (đặt ở src/lib/theme.ts). */
 :root {
-  /* Tối: nền navy, nhấn xanh cổ vịt, chạy = xanh dương nhạt, đá banh/cảnh báo = nâu cát */
-  --bg: #0b1320;
-  --card: #121c2c;
-  --card2: #1a2638;
-  --line: #243248;
-  --ink: #edf2f7;
-  --sub: #a3b2c4;
-  --mute: #6d7f95;
+  --bg: #0a1718;
+  --card: #122224;
+  --card2: #1a2e30;
+  --line: #1f3537;
+  --ink: #eaf3f1;
+  --sub: #a7bbba;
+  --mute: #6f8888;
   --accent: #3cc6b6;
   --on-accent: #062724;
   --accent-soft: rgba(60, 198, 182, 0.14);
-  --run: #86c5f2;
-  --run-soft: rgba(134, 197, 242, 0.13);
+  --run: #6fa8f0;
+  --run-soft: rgba(111, 168, 240, 0.14);
   --sport: #d4ac76;
   --sport-soft: rgba(212, 172, 118, 0.14);
-  --bad: #c98a62;
-  --bad-soft: rgba(201, 138, 98, 0.15);
+  --bad: #d9946b;
+  --bad-soft: rgba(217, 148, 107, 0.16);
   --good: #3cc6b6;
+  /* Nền nhạt của ô đã tập (tạ / chạy) */
+  --lift-2: #174a45;
+  --run-2: #173257;
+  /* Khối màu đặc (chữ trắng): trầm hơn ở bản tối cho đỡ chói */
+  --lift-b: #13675f;
+  --run-b: #24508f;
+  /* Khối kỷ lục */
+  --hero: #05100f;
+  --pr: #f0c050;
+  --pr-soft: rgba(240, 192, 80, 0.16);
   color-scheme: dark;
 }
 
 :root[data-theme='light'] {
-  /* Sáng: nền trắng xám xanh, chữ navy, nhấn cổ vịt đậm, nâu cho cảnh báo */
-  --bg: #f2f5f8;
+  --bg: #f1f5f4;
   --card: #ffffff;
-  --card2: #e8edf3;
-  --line: #d6dee7;
-  --ink: #0f1d33;
-  --sub: #45566d;
-  --mute: #7a8899;
-  --accent: #0f7068;
+  --card2: #e6eeec;
+  --line: #e1e8e6;
+  --ink: #0e2a2b;
+  --sub: #4f6466;
+  --mute: #8a9a9b;
+  --accent: #0f7a70;
   --on-accent: #ffffff;
-  --accent-soft: rgba(15, 112, 104, 0.1);
-  --run: #1f6fb2;
-  --run-soft: rgba(31, 111, 178, 0.1);
+  --accent-soft: rgba(15, 122, 112, 0.1);
+  --run: #2563b8;
+  --run-soft: rgba(37, 99, 184, 0.1);
   --sport: #8a5a2b;
   --sport-soft: rgba(138, 90, 43, 0.1);
-  --bad: #9b5531;
-  --bad-soft: rgba(155, 85, 49, 0.1);
-  --good: #0f7068;
+  --bad: #a0522d;
+  --bad-soft: #f3e2d8;
+  --good: #0f7a70;
+  --lift-2: #cdebe5;
+  --run-2: #d8e6f7;
+  --lift-b: #0f7a70;
+  --run-b: #2563b8;
+  --hero: #0e2a2b;
+  --pr: #c98a0b;
+  --pr-soft: #f6e7c4;
   color-scheme: light;
 }
 
@@ -64,7 +80,11 @@
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
   --color-good: var(--good);
-  --font-sans: 'Inter Variable', system-ui, -apple-system, sans-serif;
+  --color-lift-2: var(--lift-2);
+  --color-run-2: var(--run-2);
+  --color-pr: var(--pr);
+  --color-pr-soft: var(--pr-soft);
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
 }
 
 html,
@@ -123,4 +143,11 @@ input[type='number'] {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Số lớn (kg, km, phút): cùng font, đậm, số đều cột, khít chữ */
+.num {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
 }

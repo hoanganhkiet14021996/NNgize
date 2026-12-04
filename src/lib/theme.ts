@@ -2,7 +2,7 @@
 import { useEffect } from 'react'
 import type { ThemePref } from '../types'
 
-const META = { light: '#f2f5f8', dark: '#0b1320' }
+const META = { light: '#f1f5f4', dark: '#0a1718' }
 
 export function resolveTheme(pref: ThemePref | undefined, systemLight: boolean): 'light' | 'dark' {
   if (pref === 'light' || pref === 'dark') return pref

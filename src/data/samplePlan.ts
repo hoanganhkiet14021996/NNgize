@@ -38,8 +38,8 @@ export function samplePlan(cycleStart: string): Plan {
         it('triceps_overhead', 3, 10, 12, undefined, 'cáp qua đầu'),
         it('arnold_press', 3, 8, 10, undefined, 'chỉ 1 bài vai: hoặc Shoulder press / Lateral raise'),
       ] },
-      { weekday: 5, type: 'run', title: 'Chạy', items: [], run: { kind: 'easy', target: 'Chi tiết bổ sung sau' } },
-      { weekday: 6, type: 'run', title: 'Chạy', items: [], run: { kind: 'easy', target: 'Chi tiết bổ sung sau · chưa chạy được thì dời sang sáng CN' } },
+      { weekday: 5, type: 'run', title: 'Chạy', items: [], run: { kind: 'easy', target: '' } },
+      { weekday: 6, type: 'run', title: 'Chạy', items: [], run: { kind: 'easy', target: '' } },
       { weekday: 0, type: 'rest', title: 'Nghỉ', items: [], note: 'Nếu T7 chưa chạy → chạy sáng CN (Hôm nay → ⇄ Tập buổi khác → Chạy)' },
     ],
   }

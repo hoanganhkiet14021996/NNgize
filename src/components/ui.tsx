@@ -139,7 +139,7 @@ export function Scale({ value, onChange, from, to, labels }: { value?: number; o
 }
 
 export function Label({ children }: { children: ReactNode }) {
-  return <div className="mb-1.5 text-xs font-medium tracking-wide text-mute uppercase">{children}</div>
+  return <div className="mb-2 text-lg font-bold text-ink">{children}</div>
 }
 
 export function Empty({ children }: { children: ReactNode }) {
