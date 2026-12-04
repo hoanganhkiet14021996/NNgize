@@ -38,6 +38,11 @@ const FILL: Record<Exclude<DayType, "rest">, string> = {
   run: "var(--run)",
   sport: "var(--sport)",
 };
+const SOFT: Record<Exclude<DayType, "rest">, string> = {
+  strength: "var(--accent-soft)",
+  run: "var(--run-soft)",
+  sport: "var(--sport-soft)",
+};
 const MONTHS = [
   "Tháng 1",
   "Tháng 2",
@@ -182,7 +187,7 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
             <div key={d}>{d}</div>
           ))}
         </div>
-        <div className="mt-1.5 grid grid-cols-7 gap-1.5">
+        <div className="mt-1 grid grid-cols-7 gap-1">
           {cells.map((d) => {
             const st = dayStatus(plan, sessions, d, today);
             const out = d < first || d >= next;
@@ -198,38 +203,34 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
             const emoji = acts.length
               ? acts
               : [{ type: "rest" as DayType, title: "Nghỉ", done: false }];
-            const esize = emoji.length > 2 ? 12 : emoji.length > 1 ? 15 : 19;
+            const esize = emoji.length > 1 ? 10 : 12;
+            const tint = done && type !== "rest" ? type : undefined;
             return (
               <button
                 key={d}
                 onClick={() => setOpen(d)}
                 className={cx(
-                  "relative flex aspect-square flex-col items-center justify-center gap-1 rounded-xl tnum",
-                  !done && "bg-card2",
+                  "relative flex aspect-square flex-col items-center justify-center gap-[3px] rounded-lg tnum transition active:scale-95",
                   out && "opacity-30",
-                  d === today && "ring-2 ring-accent",
+                  d === today && "ring-[1.5px] ring-accent",
                 )}
-                style={
-                  done
-                    ? {
-                        background:
-                          type === "rest" ? "var(--accent)" : FILL[type],
-                        color: "var(--on-accent)",
-                        opacity:
-                          s?.status === "partial" ? 0.7 : out ? 0.3 : 1,
-                      }
-                    : undefined
-                }
+                style={{
+                  background: tint ? SOFT[tint] : undefined,
+                  opacity:
+                    out ? 0.3 : s?.status === "partial" ? 0.75 : undefined,
+                }}
               >
                 <span
                   className={cx(
-                    "text-base leading-none font-extrabold",
-                    !done && "text-sub",
+                    "text-[13px] leading-none",
+                    tint ? "font-bold" : "font-medium",
+                    !tint && (d < today ? "text-mute" : "text-sub"),
                   )}
+                  style={tint ? { color: FILL[tint] } : undefined}
                 >
                   {Number(d.slice(8))}
                 </span>
-                <span className="flex items-center gap-px leading-none">
+                <span className="flex h-3 items-center gap-px leading-none">
                   {emoji.map((a, i) => {
                     const Icon = TYPE_META[a.type].Icon;
                     return (
@@ -241,7 +242,7 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
                             ? undefined
                             : {
                                 filter: "grayscale(1)",
-                                opacity: missed ? 0.75 : 0.6,
+                                opacity: a.type === "rest" ? 0.3 : 0.45,
                               }
                         }
                       />
@@ -249,9 +250,7 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
                   })}
                 </span>
                 {missed && (
-                  <span className="absolute top-0.5 right-1 text-[9px] font-bold text-bad">
-                    ✕
-                  </span>
+                  <span className="absolute top-1 right-1 size-1 rounded-full bg-bad" />
                 )}
               </button>
             );
@@ -263,20 +262,23 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
               const M = TYPE_META[t];
               return (
                 <span key={t} className="flex items-center gap-1">
-                  <M.Icon size={13} /> {t === "sport" ? "Đá banh" : M.label}
+                  <M.Icon size={12} /> {M.label}
                 </span>
               );
             })}
           </div>
           <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-mute">
             <span className="flex items-center gap-1">
-              <span className="size-2.5 rounded bg-accent" /> Ô màu = đã tập
+              <span className="size-2.5 rounded-sm bg-accent-soft ring-1 ring-accent/40" />
+              Đã tập
             </span>
             <span className="flex items-center gap-1">
-              <span className="size-2.5 rounded bg-card2 ring-1 ring-line" /> Ô
-              xám = dự định
+              <span style={{ filter: "grayscale(1)", opacity: 0.5 }}>🏋️</span>
+              Dự định
             </span>
-            <span className="text-bad">✕ bỏ lỡ</span>
+            <span className="flex items-center gap-1">
+              <span className="size-1 rounded-full bg-bad" /> Bỏ lỡ
+            </span>
           </div>
         </div>
       </div>

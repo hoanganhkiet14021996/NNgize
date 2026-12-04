@@ -12,7 +12,7 @@ import { DayEditSheet } from "../components/DayEditSheet";
 import { DayLogSheet } from "../components/DayLogSheet";
 import { SessionEditSheet } from "../components/SessionEditSheet";
 import { BodyMap } from "../components/Visual";
-import { Button, Card, Chip, cx } from "../components/ui";
+import { Button, Card, Chip, Sheet, cx } from "../components/ui";
 import {
   addDays,
   formatDay,
@@ -74,6 +74,7 @@ export function Today({
   );
   const [log, setLog] = useState<PlanDay | undefined | null>(null);
   const [pickOther, setPickOther] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [editDay, setEditDay] = useState<string>();
   const [editSession, setEditSession] = useState<string>();
   const setDayOverride = useStore((s) => s.setDayOverride);
@@ -255,16 +256,16 @@ export function Today({
       {!active && (
         <div className="flex justify-center gap-2 text-sm">
           <button
-            onClick={() => start(undefined)}
-            className="rounded-full px-3 py-1.5 text-sub active:bg-card"
+            onClick={() => setAddOpen(true)}
+            className="flex items-center gap-1 rounded-full bg-card px-4 py-2 font-semibold text-ink active:scale-95"
           >
-            + Tập tự do
+            + Thêm buổi
           </button>
           <button
             onClick={() => setPickOther(!pickOther)}
-            className="rounded-full px-3 py-1.5 text-sub active:bg-card"
+            className="rounded-full px-3 py-2 text-sub active:bg-card"
           >
-            ⇄ Tập buổi khác
+            ⇄ Đổi buổi hôm nay
           </button>
         </div>
       )}
@@ -300,6 +301,78 @@ export function Today({
           </div>
         </Card>
       )}
+
+      <Sheet
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title="Thêm buổi hôm nay"
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-sub">
+            Vd. sáng đã tập tạ, tối chạy thêm → chọn Chạy. Buổi mới được lưu
+            cùng ngày, không ảnh hưởng buổi đã tập.
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                ["strength", "Tập tạ"],
+                ["run", "Chạy"],
+                ["sport", "Đá banh"],
+              ] as const
+            ).map(([t, label]) => {
+              const M = TYPE_META[t];
+              return (
+                <button
+                  key={t}
+                  onClick={() => {
+                    setAddOpen(false);
+                    if (t === "strength") start(undefined);
+                    else
+                      setLog({
+                        weekday: weekdayOf(today),
+                        type: t,
+                        title: label,
+                        items: [],
+                        run:
+                          t === "run" ? { kind: "easy", target: "" } : undefined,
+                      });
+                  }}
+                  className="flex flex-col items-center gap-1.5 rounded-2xl bg-card2 py-4 text-sm font-semibold active:scale-95"
+                >
+                  <M.Icon size={28} />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          {plan.days.some((d) => d.type === "strength") && (
+            <div>
+              <div className="mb-1.5 text-xs text-mute">
+                Hoặc tập tạ theo buổi trong kế hoạch:
+              </div>
+              <div className="grid gap-1.5">
+                {plan.days
+                  .filter((d) => d.type === "strength")
+                  .map((d) => (
+                    <button
+                      key={d.weekday}
+                      onClick={() => (setAddOpen(false), start(d))}
+                      className="flex items-center justify-between rounded-xl bg-card2 px-3 py-2.5 text-left text-sm"
+                    >
+                      <span>
+                        <span className="text-mute">
+                          {WEEKDAY_LONG[d.weekday]} ·{" "}
+                        </span>
+                        {d.title}
+                      </span>
+                      <Play size={15} className="text-accent" />
+                    </button>
+                  ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </Sheet>
 
       <Upcoming onEdit={setEditDay} />
       {log !== null && (
