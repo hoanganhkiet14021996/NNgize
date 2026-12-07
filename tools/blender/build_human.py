@@ -5,8 +5,8 @@
 Cần extension MPFB trong Blender (đã cài: blender --online-mode -c extension install -s -e mpfb).
 Khung xương kiểu Mixamo (bone "mixamorig:*") → sau này ghép được chuyển động Mixamo.
 Chuyển động: IK (chân cố định trên sàn, tay ôm tạ theo ngực) → bake thành keyframe → .glb.
-Vùng cơ: mỗi mặt lưới được gán vật liệu "mu_<vùng>" theo xương ảnh hưởng nhiều nhất + hướng mặt
-(trước/sau/trong) — app đổi màu các vật liệu này để tô nhóm cơ.
+Vùng cơ: ảnh mặt nạ public/models/muscles.png (tools/blender/muscle_mask.py, theo UV của người) —
+app đọc ảnh này để tô đỏ cơ chính, cam cơ phụ.
 Trục: Z lên, người nhìn về -Y, bên trái người là +X.
 """
 import math
@@ -99,68 +99,9 @@ def build_human():
     rig.name = 'rig'
     for p in h.data.polygons:
         p.use_smooth = True
-    assign_muscle_materials(h)
-    return h, rig
-
-
-def assign_muscle_materials(h):
-    names = ['skin', 'mu_chest', 'mu_back', 'mu_abs', 'mu_glutes', 'mu_shoulders', 'mu_biceps', 'mu_triceps',
-             'mu_forearms', 'mu_quads', 'mu_hamstrings', 'mu_adductors', 'mu_calves']
     h.data.materials.clear()
-    for n in names:
-        h.data.materials.append(mat(n, STATUE))
-    idx = {n: i for i, n in enumerate(names)}
-    # chỉ nhóm đỉnh của xương (MPFB còn nhóm "body", "helper-*"… phủ toàn thân)
-    groups = {g.index: g.name.replace(P, '') for g in h.vertex_groups if g.name.startswith(P)}
-    vw = []
-    for v in h.data.vertices:
-        d = {}
-        for g in v.groups:
-            n = groups.get(g.group)
-            if n:
-                d[n] = d.get(n, 0) + g.weight
-        vw.append(d)
-    for p in h.data.polygons:
-        tot = {}
-        for vi in p.vertices:
-            for n, w in vw[vi].items():
-                tot[n] = tot.get(n, 0) + w
-        if not tot:
-            continue
-        bone = max(tot, key=tot.get)
-        nrm = p.normal
-        c = p.center
-        side = 1 if c.x >= 0 else -1
-        front, back = nrm.y < -0.25, nrm.y > 0.25
-        inner = nrm.x * side < -0.45
-        b = bone.replace('Left', '').replace('Right', '')
-        r = 'skin'
-        if b == 'Hips':
-            r = 'mu_glutes' if nrm.y > 0.1 and c.z < 1.08 else ('mu_abs' if front and c.z > 1.0 else 'skin')
-        elif b in ('Spine', 'Spine1'):
-            r = 'mu_back' if back else 'mu_abs'
-        elif b == 'Spine2':
-            r = 'mu_back' if nrm.y > 0.0 else ('mu_chest' if abs(c.x) < 0.2 else 'mu_shoulders')
-        elif b == 'Shoulder':
-            r = 'mu_back' if nrm.y > 0.3 and nrm.z > 0 else 'mu_shoulders'
-        elif b == 'Arm':
-            r = 'mu_shoulders' if c.z > 1.40 else ('mu_triceps' if nrm.y > -0.05 else 'mu_biceps')
-        elif b == 'ForeArm':
-            r = 'mu_forearms'
-        elif b == 'UpLeg':
-            if c.z > 0.92 and nrm.y > 0.1:
-                r = 'mu_glutes'
-            elif inner:
-                r = 'mu_adductors'
-            elif back:
-                r = 'mu_hamstrings'
-            else:
-                r = 'mu_quads'
-        elif b == 'Leg':
-            r = 'mu_calves' if nrm.y > 0.0 and c.z > 0.2 else 'skin'
-        p.material_index = idx[r]
-    from collections import Counter
-    print('REGIONS', Counter(names[p.material_index] for p in h.data.polygons))
+    h.data.materials.append(mat('skin', STATUE))
+    return h, rig
 
 
 def dumbbell(name, center, length=0.32):
@@ -436,6 +377,9 @@ def main():
     clear()
     h, rig = build_human()
     if name == 'body':
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import muscle_mask
+        muscle_mask.bake(h, rig, OUT_DIR / 'muscles.png')
         export_selected(OUT_DIR / 'body.glb', [h, rig], animations=False)
         return
     before = set(bpy.data.objects)

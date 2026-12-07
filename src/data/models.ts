@@ -11,29 +11,16 @@ export function animUrl(exerciseId: string): string | undefined {
   return ANIMATED.has(exerciseId) ? `${import.meta.env.BASE_URL}models/anim/${exerciseId}.glb` : undefined
 }
 
-/** Nhóm cơ → tên vật liệu vùng cơ trên người (mu_*). */
-export const MUSCLE_MESH: Record<Muscle, string[]> = {
-  chest: ['mu_chest'],
-  back: ['mu_back'],
-  lats: ['mu_back'],
-  shoulders: ['mu_shoulders'],
-  rear_delts: ['mu_shoulders'],
-  biceps: ['mu_biceps'],
-  triceps: ['mu_triceps'],
-  forearms: ['mu_forearms'],
-  quads: ['mu_quads'],
-  hamstrings: ['mu_hamstrings'],
-  glutes: ['mu_glutes'],
-  adductors: ['mu_adductors'],
-  abductors: ['mu_glutes'],
-  calves: ['mu_calves'],
-  core: ['mu_abs'],
-}
+/** Ảnh mặt nạ vùng cơ phủ theo UV của người: điểm ảnh = id × 16 (0 = da). Tạo bằng tools/blender/muscle_mask.py. */
+export const MASK_URL = `${import.meta.env.BASE_URL}models/muscles.png`
 
-/** Vùng nào tô màu gì: 'primary' thắng 'secondary'. */
-export function meshTints(primary: Muscle[], secondary: Muscle[]): Map<string, 'primary' | 'secondary'> {
-  const out = new Map<string, 'primary' | 'secondary'>()
-  for (const m of secondary) for (const p of MUSCLE_MESH[m]) out.set(p, 'secondary')
-  for (const m of primary) for (const p of MUSCLE_MESH[m]) out.set(p, 'primary')
-  return out
+/** id vùng cơ trong ảnh mặt nạ (vị trí + 1). THỨ TỰ PHẢI GIỐNG MUSCLE_IDS trong muscle_mask.py. */
+export const MUSCLE_IDS: Muscle[] = [
+  'chest', 'back', 'lats', 'shoulders', 'rear_delts', 'biceps', 'triceps', 'forearms', 'quads',
+  'hamstrings', 'glutes', 'adductors', 'abductors', 'calves', 'core',
+]
+
+/** Mức tô cho từng id (chỉ số mảng = id): 0 = không, 1 = cơ chính, 2 = cơ phụ. Cơ chính thắng cơ phụ. */
+export function tintLevels(primary: Muscle[], secondary: Muscle[]): number[] {
+  return [0, ...MUSCLE_IDS.map((m) => (primary.includes(m) ? 1 : secondary.includes(m) ? 2 : 0))]
 }

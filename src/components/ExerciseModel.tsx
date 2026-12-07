@@ -1,33 +1,86 @@
 // Trình xem 3D bài tập. Tải riêng (React.lazy) để three.js không làm nặng app lúc mở.
-import { ContactShadows, OrbitControls, useAnimations, useGLTF } from '@react-three/drei'
+import { ContactShadows, OrbitControls, useAnimations, useGLTF, useTexture } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { Pause, Play } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { BODY_URL, meshTints } from '../data/models'
+import { BODY_URL, MASK_URL, MUSCLE_IDS, tintLevels } from '../data/models'
 import type { Exercise } from '../types'
 
-const TINT = { primary: '#c6f432', secondary: '#e6f7a8' }
+const PRIMARY = new THREE.Color('#d8322a') // cơ chính: đỏ
+const SECONDARY = new THREE.Color('#f5b03c') // cơ phụ: cam
+const N = MUSCLE_IDS.length + 1
+
+/** Tô màu theo ảnh mặt nạ vùng cơ (kênh đỏ = id × 16, kênh xanh lá = độ sâu trong vùng → đậm giữa, nhạt mép). */
+function tintMaterial(base: THREE.MeshStandardMaterial, mask: THREE.Texture, levels: number[]) {
+  const m = base.clone()
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uMask = { value: mask }
+    sh.uniforms.uLevel = { value: levels }
+    sh.uniforms.uPrimary = { value: PRIMARY }
+    sh.uniforms.uSecondary = { value: SECONDARY }
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vMuUv;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMuUv = uv;')
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec2 vMuUv;
+uniform sampler2D uMask;
+uniform float uLevel[${N}];
+uniform vec3 uPrimary;
+uniform vec3 uSecondary;
+vec3 muTint(vec2 uv, vec3 c) {
+  vec4 t = texture2D(uMask, uv);
+  float id = floor(t.r * 255.0 / 16.0 + 0.5);
+  float lv = 0.0;
+  for (int i = 0; i < ${N}; i++) if (float(i) == id) lv = uLevel[i];
+  if (lv < 0.5) return c;
+  vec3 tint = lv > 1.5 ? uSecondary : uPrimary;
+  // đậm ở giữa bắp cơ, nhạt dần ra mép rồi hoà vào da
+  float f = smoothstep(0.0, 1.0, t.g);
+  return mix(c, tint, 0.15 + 0.8 * f);
+}`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  vec2 px = vec2(1.0 / 1024.0);
+  vec3 c = diffuseColor.rgb;
+  diffuseColor.rgb = (muTint(vMuUv, c) * 2.0 + muTint(vMuUv + vec2(px.x, 0.0), c) + muTint(vMuUv - vec2(px.x, 0.0), c)
+    + muTint(vMuUv + vec2(0.0, px.y), c) + muTint(vMuUv - vec2(0.0, px.y), c)) / 6.0;
+}`,
+      )
+  }
+  m.customProgramCacheKey = () => 'mu' + levels.join('')
+  return m
+}
+
 
 /** Người dùng chung (body.glb) + file bài (anim/<id>.glb: chuyển động + dụng cụ). */
 function Model({ url, ex, playing, speed }: { url: string; ex: Exercise; playing: boolean; speed: number }) {
   const group = useRef<THREE.Group>(null)
   const body = useGLTF(BODY_URL)
+  const mask = useTexture(MASK_URL, (t) => {
+    const tex = Array.isArray(t) ? t[0] : t
+    tex.flipY = false // UV của glTF: gốc ở góc trên
+    tex.colorSpace = THREE.NoColorSpace
+    tex.magFilter = tex.minFilter = THREE.NearestFilter
+    tex.generateMipmaps = false
+  })
   const { scene: animScene, animations } = useGLTF(url)
   const root = useMemo(() => {
     const c = cloneSkinned(body.scene) // clone giữ được xương cho mesh có skinning
-    const tints = meshTints(ex.primary, ex.secondary)
+    const levels = tintLevels(ex.primary, ex.secondary)
     c.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return
       o.castShadow = true
       o.frustumCulled = false // mesh skinning: khung bao không đổi theo tư thế → đừng cắt
-      const mat = o.material as THREE.MeshStandardMaterial
-      const tint = tints.get(mat.name)
-      if (tint) {
-        const m = mat.clone()
-        m.color.set(TINT[tint])
-        o.material = m
+      if (o.name === 'body' || (o.material as THREE.Material).name === 'skin') {
+        o.material = tintMaterial(o.material as THREE.MeshStandardMaterial, mask, levels)
       }
     })
     // dụng cụ (tạ, ghế…) = các object gốc của file bài không có trong file người
@@ -40,7 +93,7 @@ function Model({ url, ex, playing, speed }: { url: string; ex: Exercise; playing
       c.add(p)
     }
     return c
-  }, [body.scene, animScene, ex])
+  }, [body.scene, animScene, ex, mask])
   const { actions, names } = useAnimations(animations, group)
 
   useEffect(() => {
