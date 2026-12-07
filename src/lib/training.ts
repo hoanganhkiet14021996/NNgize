@@ -609,3 +609,39 @@ export function exerciseSeries(hist: HistoryPoint[], by: 'session' | 'week', met
   }
   return [...weeks.values()].sort((a, b) => a.date.localeCompare(b.date))
 }
+
+export interface MonthStat {
+  first: string
+  /** Số tuần đã qua trong tháng (tháng này: tới hôm nay), để tính trung bình mỗi tuần. */
+  weeks: number
+  strengthDays: number
+  runKm: number
+  runMinutes: number
+  /** Buổi đã tập / buổi theo kế hoạch tới hôm nay. */
+  done: number
+  planned: number
+}
+
+/** Tháng chứa `date` (tới `today` nếu là tháng này). */
+export function monthStat(plan: Plan, sessions: Session[], date: string, today: string): MonthStat {
+  const first = date.slice(0, 8) + '01'
+  const [y, m] = first.split('-').map(Number)
+  const nextFirst = `${m === 12 ? y + 1 : y}-${String((m % 12) + 1).padStart(2, '0')}-01`
+  const last = addDays(nextFirst, -1)
+  const end = last < today ? last : today
+  const p = periodSummary(plan, sessions, first, end, today)
+  const firstUse = sessions.reduce<string | undefined>((a, s) => (!a || s.date < a ? s.date : a), undefined)
+  // Không tính kế hoạch trước ngày bắt đầu dùng app
+  const acts = p.acts.filter((a) => a.done || (!!firstUse && a.date >= firstUse))
+  const from = firstUse && firstUse > first ? firstUse : first
+  const days = Math.max(1, diffDays(from, end) + 1)
+  return {
+    first,
+    weeks: days / 7,
+    strengthDays: p.strengthDays,
+    runKm: p.runKm,
+    runMinutes: p.runMinutes,
+    done: acts.filter((a) => a.done).length,
+    planned: acts.length,
+  }
+}

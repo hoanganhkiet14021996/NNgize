@@ -3,7 +3,7 @@ import { findExercise } from '../data/exercises'
 import { samplePlan } from '../data/samplePlan'
 import type { Session } from '../types'
 import { mondayOf, parsePace } from './date'
-import { pickableDays, cycleWeek, deloadSets, e1rm, estimateMinutes, muscleLoad, exerciseHistory, isDeload, lastPerformance, planDayFor, dayActivities, matchActivities, records, sessionPRs, suggest, weekDays, weekSummary, exerciseSeries, periodSummary } from './training'
+import { pickableDays, cycleWeek, deloadSets, e1rm, estimateMinutes, muscleLoad, exerciseHistory, isDeload, lastPerformance, planDayFor, dayActivities, matchActivities, records, sessionPRs, suggest, weekDays, weekSummary, exerciseSeries, periodSummary, monthStat } from './training'
 
 const bench = findExercise('bench_press')!
 const pushup = findExercise('push_up')!
@@ -243,4 +243,15 @@ describe('biểu đồ bài & tổng kết khoảng', () => {
     expect(p.runKm).toBe(5.2)
     expect(p.runMinutes).toBe(30)
   })
+})
+
+test('thống kê tháng: tới hôm nay, trung bình theo tuần', () => {
+  const ss = [sess('a', '2026-12-01', [[60, 8]]), sess('b', '2026-12-03', [[60, 8]])]
+  const m = monthStat(samplePlan('2026-11-30'), ss, '2026-12-07', '2026-12-07')
+  expect(m.first).toBe('2026-12-01')
+  expect(m.strengthDays).toBe(2)
+  expect(m.weeks).toBeCloseTo(1)
+  const prev = monthStat(samplePlan('2026-11-30'), ss, '2026-11-30', '2026-12-07')
+  expect(prev.done).toBe(0)
+  expect(prev.planned).toBe(0) // trước buổi đầu tiên không tính kế hoạch
 })

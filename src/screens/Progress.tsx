@@ -24,6 +24,7 @@ import {
 import {
   WEEKDAY_LONG,
   weekdayOf,
+  addDays,
   diffDays,
   formatShort,
   mondayOf,
@@ -45,6 +46,7 @@ import {
   sessionRecords,
   suggest,
   weeklyConsistency,
+  monthStat,
   exerciseSeries,
   weeklyRun,
   type HistoryPoint,
@@ -69,6 +71,8 @@ export function Progress() {
       </header>
 
       <PrCard />
+
+      <MonthCompare />
 
       <Consistency />
 
@@ -265,6 +269,125 @@ function PrCard() {
             .join(", ")}
         </div>
       )}
+    </div>
+  );
+}
+
+// ── So với tháng trước ──────────────────────────────────────────
+
+function MonthCompare() {
+  const sessions = useStore((s) => s.sessions);
+  const plan = useStore((s) => s.plan);
+  const today = todayKey();
+  const prevDay = addDays(today.slice(0, 8) + "01", -1);
+  const cur = useMemo(
+    () => monthStat(plan, sessions, today, today),
+    [plan, sessions, today],
+  );
+  const prev = useMemo(
+    () => monthStat(plan, sessions, prevDay, today),
+    [plan, sessions, prevDay, today],
+  );
+  if (!cur.done && !prev.done) return null;
+  const mName = (k: string) => `tháng ${Number(k.slice(5, 7))}`;
+  const hasPrev = prev.done > 0;
+  const rows: {
+    icon: string;
+    label: string;
+    a: number;
+    b: number;
+    unit: string;
+    digits: number;
+  }[] = [
+    {
+      icon: "🏋️",
+      label: "buổi tạ / tuần",
+      a: prev.strengthDays / prev.weeks,
+      b: cur.strengthDays / cur.weeks,
+      unit: "",
+      digits: 1,
+    },
+    {
+      icon: "🏃",
+      label: cur.runKm || prev.runKm ? "km chạy / tuần" : "phút chạy / tuần",
+      a: (cur.runKm || prev.runKm ? prev.runKm : prev.runMinutes) / prev.weeks,
+      b: (cur.runKm || prev.runKm ? cur.runKm : cur.runMinutes) / cur.weeks,
+      unit: "",
+      digits: 1,
+    },
+    {
+      icon: "✅",
+      label: "đúng kế hoạch",
+      a: prev.planned ? (prev.done / prev.planned) * 100 : 0,
+      b: cur.planned ? (cur.done / cur.planned) * 100 : 0,
+      unit: "%",
+      digits: 0,
+    },
+  ];
+  return (
+    <div className="rounded-3xl bg-card p-4">
+      <div className="text-xl font-extrabold">
+        {hasPrev ? `So với ${mName(prev.first)}` : `Tháng ${Number(today.slice(5, 7))}`}
+      </div>
+      <div className="mt-0.5 text-[14px] text-sub">
+        Trung bình mỗi tuần
+        {cur.weeks < 2 && ", tháng này mới được vài ngày nên số còn dao động"}
+      </div>
+      {hasPrev && (
+        <div className="mt-3 grid grid-cols-[1fr_64px_18px_64px] items-center gap-x-1 text-center text-[13px] font-semibold text-mute">
+          <span />
+          <span>{mName(prev.first)}</span>
+          <span />
+          <span className="text-accent">{mName(cur.first)}</span>
+        </div>
+      )}
+      <div className="divide-y divide-line">
+        {rows.map((r) => {
+          const d = r.b - r.a;
+          const same = Math.abs(d) < (r.digits ? 0.05 : 0.5);
+          return (
+            <div
+              key={r.label}
+              className={cx(
+                "grid items-center gap-x-1 py-2.5",
+                hasPrev ? "grid-cols-[1fr_64px_18px_64px]" : "grid-cols-[1fr_64px]",
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-2 text-[15px] font-semibold">
+                <span className="text-lg">{r.icon}</span>
+                <span className="truncate">{r.label}</span>
+              </span>
+              {hasPrev && (
+                <>
+                  <span className="num text-center text-[19px] text-sub">
+                    {fmtNum(r.a, r.digits)}
+                    {r.unit}
+                  </span>
+                  <span
+                    className={cx(
+                      "text-center text-[13px] font-bold",
+                      same ? "text-mute" : d > 0 ? "text-accent" : "text-bad",
+                    )}
+                  >
+                    {same ? "=" : d > 0 ? "▲" : "▼"}
+                  </span>
+                </>
+              )}
+              <span className="num text-center text-[24px]">
+                {fmtNum(r.b, r.digits)}
+                {r.unit}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-1 text-[14px] text-sub">
+        Tháng này tới nay: <b className="text-ink">{cur.strengthDays}</b> buổi tạ,{" "}
+        <b className="text-ink">
+          {cur.runKm ? `${fmtNum(cur.runKm)} km` : `${cur.runMinutes} phút`}
+        </b>{" "}
+        chạy
+      </div>
     </div>
   );
 }
