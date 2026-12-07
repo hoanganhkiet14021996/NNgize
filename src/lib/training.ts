@@ -571,22 +571,29 @@ export function periodSummary(plan: Plan, sessions: Session[], from: string, to:
 }
 
 /** Độ đều đặn: `weeks` tuần gần nhất (cũ → mới), không tính tuần trước buổi đầu tiên.
- *  Mỗi tuần: số buổi đã tập theo loại + số buổi kế hoạch bị bỏ (chỉ ngày đã qua). */
+ *  Mỗi tuần: số buổi đã tập theo loại, số buổi tạ theo kế hoạch, km/phút chạy, buổi bỏ (ngày đã qua) / còn lại. */
 export function weeklyConsistency(plan: Plan, sessions: Session[], today: string, weeks: number) {
   const first = sessions.reduce<string | undefined>((a, s) => (!a || s.date < a ? s.date : a), undefined)
   const mon = mondayOf(today)
-  const out: { start: string; lift: number; run: number; missed: number; left: number }[] = []
+  const out: { start: string; lift: number; liftPlan: number; run: number; km: number; minutes: number; missed: number; left: number }[] = []
   for (let i = weeks - 1; i >= 0; i--) {
     const start = addDays(mon, -7 * i)
     if (!first || addDays(start, 6) < first) continue
-    const w = { start, lift: 0, run: 0, missed: 0, left: 0 }
+    const w = { start, lift: 0, liftPlan: 0, run: 0, km: 0, minutes: 0, missed: 0, left: 0 }
     for (const d of weekDays(plan, sessions, start, today)) {
+      w.liftPlan += dayActivities(d.plan).filter((a) => a.type === 'strength').length
+      for (const s of d.sessions)
+        if (s.type === 'run' && (s.status === 'done' || s.status === 'partial')) {
+          w.km += s.run?.km ?? 0
+          w.minutes += s.run?.minutes ?? 0
+        }
       for (const a of matchActivities(d.plan, d.sessions)) {
         if (a.done) a.type === 'strength' ? w.lift++ : w.run++
         else if (d.date < today && d.date >= first) w.missed++
         else if (d.date >= today) w.left++
       }
     }
+    w.km = Math.round(w.km * 10) / 10
     out.push(w)
   }
   return out

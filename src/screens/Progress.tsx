@@ -24,7 +24,6 @@ import {
 import {
   WEEKDAY_LONG,
   weekdayOf,
-  addDays,
   diffDays,
   formatShort,
   mondayOf,
@@ -37,7 +36,6 @@ import {
   bmi,
   exerciseHistory,
   exerciseTrend,
-  fullWeekStreak,
   groupSets,
   lastPerformance,
   moveGroup,
@@ -46,7 +44,6 @@ import {
   sessionRecords,
   suggest,
   weeklyConsistency,
-  monthStat,
   exerciseSeries,
   weeklyRun,
   type HistoryPoint,
@@ -72,9 +69,7 @@ export function Progress() {
 
       <PrCard />
 
-      <MonthCompare />
-
-      <Consistency />
+      <WeeklyBars />
 
       <div className="flex gap-6 border-b-[1.5px] border-line px-0.5 pt-1">
         {(
@@ -273,131 +268,12 @@ function PrCard() {
   );
 }
 
-// ── So với tháng trước ──────────────────────────────────────────
+// ── Mỗi tuần: buổi tạ + km chạy ─────────────────────────────────
 
-function MonthCompare() {
-  const sessions = useStore((s) => s.sessions);
-  const plan = useStore((s) => s.plan);
-  const today = todayKey();
-  const prevDay = addDays(today.slice(0, 8) + "01", -1);
-  const cur = useMemo(
-    () => monthStat(plan, sessions, today, today),
-    [plan, sessions, today],
-  );
-  const prev = useMemo(
-    () => monthStat(plan, sessions, prevDay, today),
-    [plan, sessions, prevDay, today],
-  );
-  if (!cur.done && !prev.done) return null;
-  const mName = (k: string) => `tháng ${Number(k.slice(5, 7))}`;
-  const hasPrev = prev.done > 0;
-  const rows: {
-    icon: string;
-    label: string;
-    a: number;
-    b: number;
-    unit: string;
-    digits: number;
-  }[] = [
-    {
-      icon: "🏋️",
-      label: "buổi tạ / tuần",
-      a: prev.strengthDays / prev.weeks,
-      b: cur.strengthDays / cur.weeks,
-      unit: "",
-      digits: 1,
-    },
-    {
-      icon: "🏃",
-      label: cur.runKm || prev.runKm ? "km chạy / tuần" : "phút chạy / tuần",
-      a: (cur.runKm || prev.runKm ? prev.runKm : prev.runMinutes) / prev.weeks,
-      b: (cur.runKm || prev.runKm ? cur.runKm : cur.runMinutes) / cur.weeks,
-      unit: "",
-      digits: 1,
-    },
-    {
-      icon: "✅",
-      label: "đúng kế hoạch",
-      a: prev.planned ? (prev.done / prev.planned) * 100 : 0,
-      b: cur.planned ? (cur.done / cur.planned) * 100 : 0,
-      unit: "%",
-      digits: 0,
-    },
-  ];
-  return (
-    <div className="rounded-3xl bg-card p-4">
-      <div className="text-xl font-extrabold">
-        {hasPrev ? `So với ${mName(prev.first)}` : `Tháng ${Number(today.slice(5, 7))}`}
-      </div>
-      <div className="mt-0.5 text-[14px] text-sub">
-        Trung bình mỗi tuần
-        {cur.weeks < 2 && ", tháng này mới được vài ngày nên số còn dao động"}
-      </div>
-      {hasPrev && (
-        <div className="mt-3 grid grid-cols-[1fr_64px_18px_64px] items-center gap-x-1 text-center text-[13px] font-semibold text-mute">
-          <span />
-          <span>{mName(prev.first)}</span>
-          <span />
-          <span className="text-accent">{mName(cur.first)}</span>
-        </div>
-      )}
-      <div className="divide-y divide-line">
-        {rows.map((r) => {
-          const d = r.b - r.a;
-          const same = Math.abs(d) < (r.digits ? 0.05 : 0.5);
-          return (
-            <div
-              key={r.label}
-              className={cx(
-                "grid items-center gap-x-1 py-2.5",
-                hasPrev ? "grid-cols-[1fr_64px_18px_64px]" : "grid-cols-[1fr_64px]",
-              )}
-            >
-              <span className="flex min-w-0 items-center gap-2 text-[15px] font-semibold">
-                <span className="text-lg">{r.icon}</span>
-                <span className="truncate">{r.label}</span>
-              </span>
-              {hasPrev && (
-                <>
-                  <span className="num text-center text-[19px] text-sub">
-                    {fmtNum(r.a, r.digits)}
-                    {r.unit}
-                  </span>
-                  <span
-                    className={cx(
-                      "text-center text-[13px] font-bold",
-                      same ? "text-mute" : d > 0 ? "text-accent" : "text-bad",
-                    )}
-                  >
-                    {same ? "=" : d > 0 ? "▲" : "▼"}
-                  </span>
-                </>
-              )}
-              <span className="num text-center text-[24px]">
-                {fmtNum(r.b, r.digits)}
-                {r.unit}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-      <div className="mt-1 text-[14px] text-sub">
-        Tháng này tới nay: <b className="text-ink">{cur.strengthDays}</b> buổi tạ,{" "}
-        <b className="text-ink">
-          {cur.runKm ? `${fmtNum(cur.runKm)} km` : `${cur.runMinutes} phút`}
-        </b>{" "}
-        chạy
-      </div>
-    </div>
-  );
-}
+const WEEKS = 9;
 
-// ── Độ đều đặn ──────────────────────────────────────────────────
-
-const WEEKS = 10;
-
-/** Mỗi cột = 1 tuần, mỗi ô = 1 buổi: tạ (vàng), chạy (xanh), bỏ lỡ (viền nâu), còn lại tuần này (viền mờ). */
-function Consistency() {
+/** 2 biểu đồ cột theo tuần (số ghi trên cột): buổi tạ (vạch đứt = kế hoạch tuần đó) và km chạy. */
+function WeeklyBars() {
   const sessions = useStore((s) => s.sessions);
   const plan = useStore((s) => s.plan);
   const today = todayKey();
@@ -405,117 +281,108 @@ function Consistency() {
     () => weeklyConsistency(plan, sessions, today, WEEKS),
     [plan, sessions, today],
   );
-  const first = useMemo(
-    () =>
-      sessions.reduce<string | undefined>(
-        (a, s) => (!a || s.date < a ? s.date : a),
-        undefined,
-      ),
-    [sessions],
-  );
-  const streak = useMemo(
-    () => (first ? fullWeekStreak(plan, sessions, today, first) : 0),
-    [plan, sessions, today, first],
-  );
   if (!data.length) return null;
-  const rows = Math.max(4, ...data.map((w) => w.lift + w.run + w.missed + w.left));
-  const cell = rows > 9 ? 11 : rows > 6 ? 15 : 20;
   const mon = mondayOf(today);
-  const cur = data[data.length - 1];
-  // Ô trống thêm cho đủ WEEKS cột (tuần trước khi bắt đầu dùng app)
-  const pad = WEEKS - data.length;
-  const box = (key: string, style: React.CSSProperties) => (
-    <i
-      key={key}
-      className="block w-full rounded-[5px]"
-      style={{ height: cell, ...style }}
-    />
+  const useKm = data.some((w) => w.km > 0);
+  // Ghi ngày cách 1 tuần (đếm lùi từ tuần này) cho khỏi dính chữ
+  const labels = data.map((w, i) =>
+    w.start === mon
+      ? "nay"
+      : (data.length - 1 - i) % 2 === 0
+        ? formatShort(w.start)
+        : "",
   );
+  const now = (i: number) => data[i].start === mon;
   return (
-    <div className="rounded-3xl bg-card p-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="text-xl font-extrabold">Độ đều đặn</div>
-        {streak > 0 && (
-          <span className="text-base font-bold text-accent">
-            🔥 {streak} tuần đủ buổi
-          </span>
-        )}
-      </div>
-      <div className="mt-1 text-[14px] text-sub">
-        Tuần này: <b className="text-ink">{cur.lift}</b> buổi tạ,{" "}
-        <b className="text-ink">{cur.run}</b> buổi chạy
-        {cur.left > 0 && <>, còn {cur.left}</>}
-        {cur.missed > 0 && <>, bỏ {cur.missed}</>}
-      </div>
-      <div className="mt-4 flex items-end gap-1.5">
-        {Array.from({ length: pad }, (_, i) => (
-          <div key={"p" + i} className="flex-1" />
-        ))}
-        {data.map((w, i) => {
-          const done = w.lift + w.run;
-          const showDate = (data.length - 1 - i) % 2 === 0;
-          const now = w.start === mon;
-          return (
-            <div key={w.start} className="flex min-w-0 flex-1 flex-col items-center">
-              <span
-                className={cx(
-                  "num mb-1 text-[15px]",
-                  done ? "text-ink" : "text-mute",
-                )}
-              >
-                {done}
-              </span>
-              <div className="flex w-full flex-col-reverse gap-[3px]">
-                {Array.from({ length: w.lift }, (_, i) =>
-                  box("l" + i, { background: "var(--accent)" }),
-                )}
-                {Array.from({ length: w.run }, (_, i) =>
-                  box("r" + i, { background: "var(--run)" }),
-                )}
-                {Array.from({ length: w.missed }, (_, i) =>
-                  box("m" + i, {
-                    border: "1.5px solid var(--bad)",
-                    opacity: 0.7,
-                  }),
-                )}
-                {Array.from({ length: w.left }, (_, i) =>
-                  box("f" + i, { border: "1.5px dashed var(--mute)", opacity: 0.6 }),
-                )}
-              </div>
-              <span
-                className={cx(
-                  "mt-1.5 text-[12px] whitespace-nowrap",
-                  now ? "font-extrabold text-accent" : "font-semibold text-mute",
-                )}
-              >
-                {now ? "này" : showDate ? formatShort(w.start) : " "}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] font-semibold text-sub">
-        <Legend style={{ background: "var(--accent)" }}>tạ</Legend>
-        <Legend style={{ background: "var(--run)" }}>chạy</Legend>
-        <Legend style={{ border: "1.5px solid var(--bad)" }}>bỏ lỡ</Legend>
-        <Legend style={{ border: "1.5px dashed var(--mute)" }}>chưa tới</Legend>
-      </div>
+    <div className="space-y-5 rounded-3xl bg-card p-4">
+      <ColChart
+        title="Buổi tạ mỗi tuần"
+        note="Vạch đứt = số buổi theo kế hoạch"
+        values={data.map((w) => w.lift)}
+        goals={data.map((w) => w.liftPlan)}
+        labels={labels}
+        color="var(--accent)"
+        now={now}
+      />
+      <ColChart
+        title={useKm ? "Km chạy mỗi tuần" : "Phút chạy mỗi tuần"}
+        values={data.map((w) => (useKm ? w.km : w.minutes))}
+        labels={labels}
+        color="var(--run)"
+        now={now}
+      />
     </div>
   );
 }
 
-const Legend = ({
-  style,
-  children,
+function ColChart({
+  title,
+  note,
+  values,
+  goals,
+  labels,
+  color,
+  now,
 }: {
-  style: React.CSSProperties;
-  children: ReactNode;
-}) => (
-  <span className="flex items-center gap-1.5">
-    <i className="inline-block size-3 rounded-[4px]" style={style} />
-    {children}
-  </span>
-);
+  title: string;
+  note?: string;
+  values: number[];
+  goals?: number[];
+  labels: string[];
+  color: string;
+  now: (i: number) => boolean;
+}) {
+  const H = 96;
+  const max = Math.max(1, ...values, ...(goals ?? []));
+  const h = (v: number) => (v / max) * H;
+  const pad = WEEKS - values.length;
+  return (
+    <div>
+      <div className="text-xl font-extrabold">{title}</div>
+      {note && <div className="text-[14px] text-sub">{note}</div>}
+      <div className="mt-2 flex gap-1.5">
+        {Array.from({ length: pad }, (_, i) => (
+          <div key={"p" + i} className="flex-1" />
+        ))}
+        {values.map((v, i) => (
+          <div key={i} className="flex min-w-0 flex-1 flex-col items-center">
+            <div className="relative w-full" style={{ height: H + 20 }}>
+              <div
+                className="absolute inset-x-0 text-center"
+                style={{ bottom: h(v) + 3 }}
+              >
+                <span className={cx("num text-[14px]", !v && "text-mute")}>
+                  {fmtNum(v, 1)}
+                </span>
+              </div>
+              <i
+                className="absolute inset-x-0 bottom-0 block rounded-t-[7px] rounded-b-[3px]"
+                style={{
+                  height: Math.max(v ? 4 : 0, h(v)),
+                  background: color,
+                }}
+              />
+              {goals && goals[i] > 0 && (
+                <i
+                  className="absolute -inset-x-[3px] block border-t-2 border-dashed"
+                  style={{ bottom: h(goals[i]), borderColor: "var(--mute)" }}
+                />
+              )}
+            </div>
+            <span
+              className={cx(
+                "mt-1.5 text-[12px] whitespace-nowrap",
+                now(i) ? "font-extrabold text-accent" : "font-semibold text-mute",
+              )}
+            >
+              {labels[i] || " "}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 // ── Tạ ──────────────────────────────────────────────────────────
 
