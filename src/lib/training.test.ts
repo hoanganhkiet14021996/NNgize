@@ -3,7 +3,7 @@ import { findExercise } from '../data/exercises'
 import { samplePlan } from '../data/samplePlan'
 import type { Session } from '../types'
 import { mondayOf, parsePace } from './date'
-import { pickableDays, cycleWeek, deloadSets, e1rm, estimateMinutes, muscleLoad, exerciseHistory, isDeload, lastPerformance, planDayFor, dayActivities, matchActivities, records, sessionPRs, suggest, weekDays, weekSummary } from './training'
+import { pickableDays, cycleWeek, deloadSets, e1rm, estimateMinutes, muscleLoad, exerciseHistory, isDeload, lastPerformance, planDayFor, dayActivities, matchActivities, records, sessionPRs, suggest, weekDays, weekSummary, exerciseSeries, periodSummary } from './training'
 
 const bench = findExercise('bench_press')!
 const pushup = findExercise('push_up')!
@@ -212,5 +212,35 @@ describe('quickPrefill (ghi nhanh buổi cũ)', async () => {
   })
   it('chưa tập lần nào → chỉ rep', () => {
     expect(quickPrefill([], { exerciseId: 'bench_press', repMin: 6, repMax: 10 }, '2026-12-07')).toEqual({ reps: 10 })
+  })
+})
+
+describe('biểu đồ bài & tổng kết khoảng', () => {
+  const ss = [
+    sess('a', '2026-11-30', [[60, 8], [60, 6], [50, 10]]),
+    sess('b', '2026-12-03', [[62.5, 5]]),
+    sess('c', '2026-12-08', [[62.5, 8]]),
+  ]
+  const h = exerciseHistory(ss, 'bench_press')
+  test('theo buổi: kg nặng nhất + rep ở set nặng nhất', () => {
+    expect(exerciseSeries(h, 'session', 'kg')).toEqual([
+      { date: '2026-11-30', kg: 60, reps: 8 },
+      { date: '2026-12-03', kg: 62.5, reps: 5 },
+      { date: '2026-12-08', kg: 62.5, reps: 8 },
+    ])
+  })
+  test('theo tuần: lấy buổi tốt nhất trong tuần, ngày = thứ 2', () => {
+    expect(exerciseSeries(h, 'week', 'kg')).toEqual([
+      { date: '2026-11-30', kg: 62.5, reps: 5 },
+      { date: '2026-12-07', kg: 62.5, reps: 8 },
+    ])
+    expect(exerciseSeries(h, 'week', 'reps')[0].reps).toBe(8)
+  })
+  test('tổng kết khoảng: ngày tạ + km', () => {
+    const run: Session = { id: 'r', date: '2026-12-01', type: 'run', title: 'Chạy', status: 'done', entries: [], run: { minutes: 30, km: 5.2 } } as Session
+    const p = periodSummary(samplePlan('2026-11-30'), [...ss, run], '2026-11-30', '2026-12-06', '2026-12-06')
+    expect(p.strengthDays).toBe(2)
+    expect(p.runKm).toBe(5.2)
+    expect(p.runMinutes).toBe(30)
   })
 })

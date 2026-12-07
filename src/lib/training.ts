@@ -542,3 +542,70 @@ export function moveGroup(ex: Pick<Exercise, 'primary'>): string {
   const m = ex.primary[0]
   return MOVE_GROUPS.find((g) => (g.muscles as readonly Muscle[]).includes(m))?.key ?? 'other'
 }
+
+// ── Tổng kết theo khoảng (tuần / tháng) ─────────────────────────
+
+export interface PeriodSummary {
+  /** Mỗi hoạt động (kế hoạch + buổi ngoài kế hoạch) trong khoảng, theo thứ tự ngày. */
+  acts: { date: string; type: DayType; done: boolean }[]
+  strengthDays: number
+  runKm: number
+  runMinutes: number
+}
+
+/** Tổng kết từ `from` tới `to` (gồm cả 2 đầu): số ngày tạ, km/phút chạy, các hoạt động. */
+export function periodSummary(plan: Plan, sessions: Session[], from: string, to: string, today: string): PeriodSummary {
+  const acts: PeriodSummary['acts'] = []
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const st = dayStatus(plan, sessions, d, today)
+    for (const a of matchActivities(st.plan, st.sessions)) acts.push({ date: d, type: a.type, done: a.done })
+  }
+  const ok = sessions.filter((s) => s.date >= from && s.date <= to && (s.status === 'done' || s.status === 'partial'))
+  const runs = ok.filter((s) => s.type === 'run')
+  return {
+    acts,
+    strengthDays: new Set(ok.filter((s) => s.type === 'strength').map((s) => s.date)).size,
+    runKm: Math.round(runs.reduce((a, s) => a + (s.run?.km ?? 0), 0) * 10) / 10,
+    runMinutes: runs.reduce((a, s) => a + (s.run?.minutes ?? 0), 0),
+  }
+}
+
+/** Độ đều đặn: `weeks` tuần gần nhất (cũ → mới), không tính tuần trước buổi đầu tiên.
+ *  Mỗi tuần: số buổi đã tập theo loại + số buổi kế hoạch bị bỏ (chỉ ngày đã qua). */
+export function weeklyConsistency(plan: Plan, sessions: Session[], today: string, weeks: number) {
+  const first = sessions.reduce<string | undefined>((a, s) => (!a || s.date < a ? s.date : a), undefined)
+  const mon = mondayOf(today)
+  const out: { start: string; lift: number; run: number; missed: number; left: number }[] = []
+  for (let i = weeks - 1; i >= 0; i--) {
+    const start = addDays(mon, -7 * i)
+    if (!first || addDays(start, 6) < first) continue
+    const w = { start, lift: 0, run: 0, missed: 0, left: 0 }
+    for (const d of weekDays(plan, sessions, start, today)) {
+      for (const a of matchActivities(d.plan, d.sessions)) {
+        if (a.done) a.type === 'strength' ? w.lift++ : w.run++
+        else if (d.date < today && d.date >= first) w.missed++
+        else if (d.date >= today) w.left++
+      }
+    }
+    out.push(w)
+  }
+  return out
+}
+
+/** Chuỗi số cho biểu đồ 1 bài: theo buổi hoặc theo tuần (lấy buổi tốt nhất trong tuần).
+ *  kg = tạ nặng nhất; reps = số rep ở set nặng nhất (bài không tạ: rep/giây tốt nhất). */
+export function exerciseSeries(hist: HistoryPoint[], by: 'session' | 'week', metric: 'kg' | 'reps'): { date: string; kg: number; reps: number }[] {
+  const pts = hist.map((h) => {
+    const top = h.sets.filter((s) => (s.weight ?? 0) === h.topWeight)
+    return { date: h.date, kg: h.topWeight, reps: h.topWeight > 0 ? Math.max(0, ...top.map((s) => s.reps ?? 0)) : h.bestReps }
+  })
+  if (by === 'session') return pts
+  const weeks = new Map<string, { date: string; kg: number; reps: number }>()
+  for (const p of pts) {
+    const k = mondayOf(p.date)
+    const cur = weeks.get(k)
+    const better = !cur || (metric === 'kg' ? p.kg > cur.kg || (p.kg === cur.kg && p.reps > cur.reps) : p.reps > cur.reps)
+    if (better) weeks.set(k, { ...p, date: k })
+  }
+  return [...weeks.values()].sort((a, b) => a.date.localeCompare(b.date))
+}

@@ -4,6 +4,7 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
+  LabelList,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -21,11 +22,8 @@ import {
   cx,
 } from "../components/ui";
 import {
-  WEEK_ORDER,
   WEEKDAY_LONG,
-  WEEKDAY_SHORT,
   weekdayOf,
-  addDays,
   diffDays,
   formatShort,
   mondayOf,
@@ -36,7 +34,6 @@ import {
   MOVE_GROUPS,
   MUSCLE_GROUPS,
   bmi,
-  dayStatus,
   exerciseHistory,
   exerciseTrend,
   fullWeekStreak,
@@ -44,57 +41,26 @@ import {
   lastPerformance,
   moveGroup,
   progressMetric,
-  rangeStats,
   records,
   sessionRecords,
   suggest,
+  weeklyConsistency,
+  exerciseSeries,
   weeklyRun,
   type HistoryPoint,
 } from "../lib/training";
 import { useStore } from "../store";
 import type { BodyLog, Exercise } from "../types";
 
-type Range = "4" | "12" | "all";
 type Tab = "ta" | "chay" | "body";
 
 /**
- * Tab Tiến bộ.
- * - Khoảng thời gian (4 / 12 tuần / tất cả) chỉ áp cho phần tổng quan + biểu đồ chạy.
- * - Danh sách bài tạ luôn tính từ trước tới giờ (kỷ lục, đứng yên).
+ * Tab Tiến bộ: kỷ lục gần nhất → độ đều đặn (cột theo tuần) → Tạ / Chạy / Cơ thể.
+ * Danh sách bài tạ tính từ trước tới giờ; bấm bài → biểu đồ kg / rep theo buổi hoặc tuần.
  */
 export function Progress() {
-  const sessions = useStore((s) => s.sessions);
-  const plan = useStore((s) => s.plan);
-  const ex = useStore((s) => s.ex);
-  const today = todayKey();
-  const mon = mondayOf(today);
-  const [range, setRange] = useState<Range>("12");
   const [tab, setTab] = useState<Tab>("ta");
   const [sel, setSel] = useState<string>();
-
-  const first = useMemo(
-    () =>
-      sessions.reduce<string | undefined>(
-        (a, s) => (!a || s.date < a ? s.date : a),
-        undefined,
-      ),
-    [sessions],
-  );
-  const startMon =
-    range === "4"
-      ? addDays(mon, -21)
-      : range === "12"
-        ? addDays(mon, -77)
-        : mondayOf(first && first < mon ? first : mon);
-  // Không tính những ngày trước buổi đầu tiên (chưa dùng app → không phải "bỏ lỡ")
-  const start = first && first > startMon ? first : startMon;
-  // Số tuần thật sự có dữ liệu trong khoảng (từ tuần của buổi đầu tiên)
-  const weeks = Math.min(52, diffDays(mondayOf(start), mon) / 7 + 1);
-
-  const stats = useMemo(
-    () => rangeStats(plan, sessions, start, today, ex),
-    [plan, sessions, start, today, ex],
-  );
 
   return (
     <div className="space-y-5">
@@ -102,39 +68,9 @@ export function Progress() {
         Tiến bộ
       </header>
 
-      <Seg
-        value={range}
-        onChange={setRange}
-        options={[
-          ["4", "4 tuần"],
-          ["12", "12 tuần"],
-          ["all", "Tất cả"],
-        ]}
-      />
-
-      {/* 3 con số đặt thẳng trên nền, ngăn bằng vạch mảnh */}
-      <div className="grid grid-cols-3 divide-x-[1.5px] divide-line text-center">
-        <Stat
-          v={stats.done}
-          unit={stats.planned ? `/${stats.planned}` : undefined}
-          k="buổi tập"
-        />
-        <Stat v={stats.prs} k="kỷ lục" color="var(--pr)" />
-        {stats.runKm > 0 ? (
-          <Stat v={fmtNum(stats.runKm)} unit="km" k="chạy" color="var(--run)" />
-        ) : (
-          <Stat
-            v={fmtNum(stats.runMinutes, 0)}
-            unit="phút"
-            k="chạy"
-            color="var(--run)"
-          />
-        )}
-      </div>
-
       <PrCard />
 
-      <Heatmap startMon={mondayOf(start)} weeks={weeks} start={start} />
+      <Consistency />
 
       <div className="flex gap-6 border-b-[1.5px] border-line px-0.5 pt-1">
         {(
@@ -160,9 +96,7 @@ export function Progress() {
       </div>
 
       {tab === "ta" && <WeightsTab onOpen={setSel} />}
-      {tab === "chay" && (
-        <RunTab weeks={Math.max(4, Math.min(26, weeks))} stats={stats} />
-      )}
+      {tab === "chay" && <RunTab />}
       {tab === "body" && <BodyTab />}
 
       {sel && <ExerciseDetail id={sel} onClose={() => setSel(undefined)} />}
@@ -195,31 +129,6 @@ function Seg<T extends string>({
           {l}
         </button>
       ))}
-    </div>
-  );
-}
-
-/** Số to + nhãn bên dưới (không khung). */
-function Stat({
-  v,
-  unit,
-  k,
-  color,
-}: {
-  v: ReactNode;
-  unit?: string;
-  k: string;
-  color?: string;
-}) {
-  return (
-    <div className="min-w-0 px-1">
-      <div className="truncate leading-none" style={{ color }}>
-        <span className="num text-[32px]">{v}</span>
-        {unit && (
-          <span className="ml-0.5 text-lg font-bold text-mute">{unit}</span>
-        )}
-      </div>
-      <div className="mt-1.5 text-[14px] font-semibold text-sub">{k}</div>
     </div>
   );
 }
@@ -362,107 +271,127 @@ function PrCard() {
 
 // ── Độ đều đặn ──────────────────────────────────────────────────
 
-function Heatmap({
-  startMon,
-  weeks,
-  start,
-}: {
-  startMon: string;
-  weeks: number;
-  start: string;
-}) {
+const WEEKS = 10;
+
+/** Mỗi cột = 1 tuần, mỗi ô = 1 buổi: tạ (vàng), chạy (xanh), bỏ lỡ (viền nâu), còn lại tuần này (viền mờ). */
+function Consistency() {
   const sessions = useStore((s) => s.sessions);
   const plan = useStore((s) => s.plan);
   const today = todayKey();
-  const cellH = weeks <= 6 ? 22 : weeks <= 14 ? 16 : 10;
-  const streak = useMemo(
-    () => fullWeekStreak(plan, sessions, today, start),
-    [plan, sessions, today, start],
+  const data = useMemo(
+    () => weeklyConsistency(plan, sessions, today, WEEKS),
+    [plan, sessions, today],
   );
-  const cells = useMemo(() => {
-    const out: { date: string; c: string; border?: boolean }[] = [];
-    for (let d = 0; d < 7; d++)
-      for (let w = 0; w < weeks; w++) {
-        const date = addDays(startMon, w * 7 + d);
-        if (date > today || date < start) {
-          out.push({ date, c: "transparent", border: date > today });
-          continue;
-        }
-        const st = dayStatus(plan, sessions, date, today);
-        const ds = st.sessions.filter(
-          (s) => s.status === "done" || s.status === "partial",
-        );
-        // Màu theo loại: có tạ = cổ vịt, chỉ chạy/đá banh = xanh dương
-        out.push({
-          date,
-          c: ds.some((s) => s.type === "strength")
-            ? "var(--accent)"
-            : ds.length
-              ? "var(--run)"
-              : st.state === "missed" || st.state === "skipped"
-                ? "var(--bad-soft)"
-                : "var(--line)",
-        });
-      }
-    return out;
-  }, [plan, sessions, startMon, weeks, start, today]);
-
+  const first = useMemo(
+    () =>
+      sessions.reduce<string | undefined>(
+        (a, s) => (!a || s.date < a ? s.date : a),
+        undefined,
+      ),
+    [sessions],
+  );
+  const streak = useMemo(
+    () => (first ? fullWeekStreak(plan, sessions, today, first) : 0),
+    [plan, sessions, today, first],
+  );
+  if (!data.length) return null;
+  const rows = Math.max(4, ...data.map((w) => w.lift + w.run + w.missed + w.left));
+  const cell = rows > 9 ? 11 : rows > 6 ? 15 : 20;
+  const mon = mondayOf(today);
+  const cur = data[data.length - 1];
+  // Ô trống thêm cho đủ WEEKS cột (tuần trước khi bắt đầu dùng app)
+  const pad = WEEKS - data.length;
+  const box = (key: string, style: React.CSSProperties) => (
+    <i
+      key={key}
+      className="block w-full rounded-[5px]"
+      style={{ height: cell, ...style }}
+    />
+  );
   return (
     <div className="rounded-3xl bg-card p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="text-xl font-extrabold">Độ đều đặn</div>
         {streak > 0 && (
           <span className="text-base font-bold text-accent">
-            🔥 {streak} tuần liền
+            🔥 {streak} tuần đủ buổi
           </span>
         )}
       </div>
-      <div className="mt-3 flex gap-1.5">
-        <div className="flex flex-col justify-between py-px text-xs leading-none font-semibold text-mute">
-          {WEEK_ORDER.map((d) => (
-            <span
-              key={d}
-              style={{ height: cellH }}
-              className="flex items-center"
-            >
-              {d === 1 || d === 0 ? WEEKDAY_SHORT[d] : ""}
-            </span>
-          ))}
-        </div>
-        <div
-          className="grid flex-1 gap-1"
-          style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}
-        >
-          {cells.map((x) => (
-            <i
-              key={x.date}
-              className="block rounded-md"
-              style={{
-                height: cellH,
-                background: x.c,
-                border: x.border ? "1.5px dashed var(--line)" : undefined,
-              }}
-            />
-          ))}
-        </div>
+      <div className="mt-1 text-[14px] text-sub">
+        Tuần này: <b className="text-ink">{cur.lift}</b> buổi tạ,{" "}
+        <b className="text-ink">{cur.run}</b> buổi chạy
+        {cur.left > 0 && <>, còn {cur.left}</>}
+        {cur.missed > 0 && <>, bỏ {cur.missed}</>}
       </div>
-      <div className="mt-3 flex items-center justify-between text-sm font-semibold text-sub">
-        <span>từ {formatShort(startMon)}</span>
-        <span className="flex items-center gap-1">
-          <Dot c="var(--accent)" /> tạ
-          <Dot c="var(--run)" /> chạy
-          <Dot c="var(--bad-soft)" /> bỏ lỡ
-        </span>
+      <div className="mt-4 flex items-end gap-1.5">
+        {Array.from({ length: pad }, (_, i) => (
+          <div key={"p" + i} className="flex-1" />
+        ))}
+        {data.map((w, i) => {
+          const done = w.lift + w.run;
+          const showDate = (data.length - 1 - i) % 2 === 0;
+          const now = w.start === mon;
+          return (
+            <div key={w.start} className="flex min-w-0 flex-1 flex-col items-center">
+              <span
+                className={cx(
+                  "num mb-1 text-[15px]",
+                  done ? "text-ink" : "text-mute",
+                )}
+              >
+                {done}
+              </span>
+              <div className="flex w-full flex-col-reverse gap-[3px]">
+                {Array.from({ length: w.lift }, (_, i) =>
+                  box("l" + i, { background: "var(--accent)" }),
+                )}
+                {Array.from({ length: w.run }, (_, i) =>
+                  box("r" + i, { background: "var(--run)" }),
+                )}
+                {Array.from({ length: w.missed }, (_, i) =>
+                  box("m" + i, {
+                    border: "1.5px solid var(--bad)",
+                    opacity: 0.7,
+                  }),
+                )}
+                {Array.from({ length: w.left }, (_, i) =>
+                  box("f" + i, { border: "1.5px dashed var(--mute)", opacity: 0.6 }),
+                )}
+              </div>
+              <span
+                className={cx(
+                  "mt-1.5 text-[12px] whitespace-nowrap",
+                  now ? "font-extrabold text-accent" : "font-semibold text-mute",
+                )}
+              >
+                {now ? "này" : showDate ? formatShort(w.start) : " "}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] font-semibold text-sub">
+        <Legend style={{ background: "var(--accent)" }}>tạ</Legend>
+        <Legend style={{ background: "var(--run)" }}>chạy</Legend>
+        <Legend style={{ border: "1.5px solid var(--bad)" }}>bỏ lỡ</Legend>
+        <Legend style={{ border: "1.5px dashed var(--mute)" }}>chưa tới</Legend>
       </div>
     </div>
   );
 }
 
-const Dot = ({ c }: { c: string }) => (
-  <i
-    className="ml-2 inline-block size-3 rounded-[4px]"
-    style={{ background: c }}
-  />
+const Legend = ({
+  style,
+  children,
+}: {
+  style: React.CSSProperties;
+  children: ReactNode;
+}) => (
+  <span className="flex items-center gap-1.5">
+    <i className="inline-block size-3 rounded-[4px]" style={style} />
+    {children}
+  </span>
 );
 
 // ── Tạ ──────────────────────────────────────────────────────────
@@ -654,15 +583,10 @@ function ExRow({ id, onOpen }: { id: string; onOpen: () => void }) {
 
 // ── Chạy ────────────────────────────────────────────────────────
 
-function RunTab({
-  weeks,
-  stats,
-}: {
-  weeks: number;
-  stats: { runMinutes: number; runKm: number };
-}) {
+function RunTab() {
   const sessions = useStore((s) => s.sessions);
   const today = todayKey();
+  const weeks = 12;
   const data = useMemo(
     () => weeklyRun(sessions, today, weeks),
     [sessions, today, weeks],
@@ -671,6 +595,10 @@ function RunTab({
   const [unit, setUnit] = useState<"min" | "km">("min");
   const u = hasKm ? unit : "min";
   const cur = data[data.length - 1];
+  const stats = {
+    runMinutes: data.reduce((a, w) => a + w.minutes, 0),
+    runKm: Math.round(data.reduce((a, w) => a + w.km, 0) * 10) / 10,
+  };
   const runs = sessions.filter(
     (s) =>
       s.type === "run" &&
@@ -739,12 +667,12 @@ function RunTab({
         <Kpi
           label="Tổng phút"
           value={fmtNum(stats.runMinutes, 0)}
-          note="trong khoảng"
+          note="12 tuần"
         />
         <Kpi
           label="Tổng km"
           value={stats.runKm ? fmtNum(stats.runKm) : "–"}
-          note="nếu có ghi"
+          note="12 tuần"
         />
         <Kpi label="Số buổi" value={runs} note={`${data.length} tuần`} />
       </div>
@@ -987,7 +915,11 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const rec = records(hist);
   const isWeight = e?.mode === "weight";
   const mode = e?.mode ?? "weight";
-  const [metric, setMetric] = useState<"top" | "e1rm" | "volume">("top");
+  const [metric, setMetric] = useState<"kg" | "reps">(
+    isWeight ? "kg" : "reps",
+  );
+  const [by, setBy] = useState<"session" | "week">("session");
+  const unitTxt = metric === "kg" ? "kg" : mode === "time" ? "giây" : "rep";
 
   const item = plan.days.flatMap((d) => d.items).find((i) => i.exerciseId === id);
   const sug = useMemo(() => {
@@ -1020,25 +952,30 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
     return out;
   }, [hist, mode]);
 
-  const data = hist.map((h) => ({
-    d: formatShort(h.date),
-    v: !isWeight
-      ? h.bestReps
-      : metric === "top"
-        ? h.topWeight
-        : metric === "e1rm"
-          ? h.bestE1rm
-          : Math.round(h.volume),
-    pr: prDates.has(h.date),
+  const series = useMemo(
+    () => exerciseSeries(hist, by, metric),
+    [hist, by, metric],
+  );
+  const data = series.map((p) => ({
+    d: formatShort(p.date),
+    v: metric === "kg" ? p.kg : p.reps,
+    // nhãn phụ dưới số: kg → "× 8", rep → "60 kg"
+    sub: metric === "kg" ? `×${p.reps}` : p.kg ? `${kg(p.kg)}kg` : "",
+    pr: by === "session" && prDates.has(p.date),
   }));
-  const first = hist[0];
-  const lastH = hist[hist.length - 1];
-  const grow =
-    first && lastH && progressMetric(first, mode) > 0
-      ? Math.round(
-          (progressMetric(lastH, mode) / progressMetric(first, mode) - 1) * 100,
-        )
-      : 0;
+  const from = data[0];
+  const to = data[data.length - 1];
+  const delta = from && to ? to.v - from.v : 0;
+  const showLabels = data.length <= 10;
+  // Thêm khoảng trống trên/dưới để nhãn số không bị cắt
+  const vals = data.map((x) => x.v);
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const padY = Math.max(1, (hi - lo) * 0.2);
+  // Mốc trục tròn: kg bước 5 (hoặc 1 khi dao động nhỏ), rep bước 1
+  const stepY = metric === "kg" && hi - lo >= 6 ? 5 : 1;
+  const yLo = Math.max(0, Math.floor((lo - padY) / stepY) * stepY);
+  const yHi = Math.ceil((hi + padY) / stepY) * stepY;
 
   return (
     <Sheet open onClose={onClose} title={e?.name}>
@@ -1072,20 +1009,65 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
         )}
 
         <Card>
-          {isWeight && (
-            <Seg
-              value={metric}
-              onChange={setMetric}
-              options={[
-                ["top", "Nặng nhất"],
-                ["e1rm", "1RM"],
-                ["volume", "Khối lượng"],
-              ]}
-            />
+          {from && to && (
+            <div className="mb-3">
+              <div className="text-[14px] font-semibold text-sub">
+                {by === "session" ? "Buổi đầu" : "Tuần đầu"} ({from.d}) → gần nhất
+                ({to.d})
+              </div>
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-2 leading-none">
+                <span className="num text-[22px] text-sub">{fmtNum(from.v, 2)}</span>
+                <span className="text-lg text-mute">→</span>
+                <span className="num text-[34px]">{fmtNum(to.v, 2)}</span>
+                <span className="num text-lg text-sub">{unitTxt}</span>
+                {data.length > 1 && (
+                  <span
+                    className={cx(
+                      "ml-1 self-center rounded-full px-2.5 py-1 text-[15px] font-bold",
+                      delta > 0
+                        ? "bg-accent text-on-accent"
+                        : delta < 0
+                          ? "bg-bad-soft text-bad"
+                          : "bg-card2 text-sub",
+                    )}
+                  >
+                    {delta > 0 ? "+" : delta < 0 ? "" : "±"}
+                    {fmtNum(delta, 2)} {unitTxt}
+                  </span>
+                )}
+              </div>
+            </div>
           )}
-          <div className="mt-3 h-48">
+          <div className="flex gap-2">
+            {isWeight && (
+              <div className="w-[42%]">
+                <Seg
+                  value={metric}
+                  onChange={setMetric}
+                  options={[
+                    ["kg", "Kg"],
+                    ["reps", "Rep"],
+                  ]}
+                />
+              </div>
+            )}
+            <div className="flex-1">
+              <Seg
+                value={by}
+                onChange={setBy}
+                options={[
+                  ["session", "Theo buổi"],
+                  ["week", "Theo tuần"],
+                ]}
+              />
+            </div>
+          </div>
+          <div className="mt-3 h-52">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data} margin={{ left: -14, right: 8, top: 8 }}>
+              <AreaChart
+                data={data}
+                margin={{ left: -14, right: 14, top: 22, bottom: 4 }}
+              >
                 <defs>
                   <linearGradient id="exFill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.28} />
@@ -1098,12 +1080,15 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
                   tick={{ fill: "var(--sub)", fontSize: 13 }}
                   axisLine={false}
                   tickLine={false}
+                  interval="preserveStartEnd"
                 />
                 <YAxis
                   tick={{ fill: "var(--sub)", fontSize: 13 }}
                   axisLine={false}
                   tickLine={false}
-                  domain={["auto", "auto"]}
+                  allowDecimals={metric === "kg"}
+                  domain={[yLo, yHi]}
+                  tickCount={4}
                 />
                 <Tooltip
                   contentStyle={{
@@ -1112,11 +1097,9 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
                     borderRadius: 12,
                   }}
                   labelStyle={{ color: "var(--sub)" }}
-                  formatter={(v) => [
-                    `${fmtNum(Number(v), 2)} ${isWeight ? "kg" : mode === "time" ? "giây" : "rep"}`,
-                    isWeight
-                      ? { top: "Tạ nặng nhất", e1rm: "1RM ước tính", volume: "Khối lượng" }[metric]
-                      : "Tốt nhất",
+                  formatter={(v, _n, p) => [
+                    `${fmtNum(Number(v), 2)} ${unitTxt}  ${(p?.payload as { sub?: string })?.sub ?? ""}`,
+                    metric === "kg" ? "Tạ nặng nhất" : "Số rep",
                   ]}
                 />
                 <Area
@@ -1131,7 +1114,7 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
                       key={p.index}
                       cx={p.cx}
                       cy={p.cy}
-                      r={data[p.index ?? 0]?.pr ? 5 : 3}
+                      r={data[p.index ?? 0]?.pr ? 5 : 3.5}
                       fill={
                         data[p.index ?? 0]?.pr ? "var(--pr)" : "var(--accent)"
                       }
@@ -1139,13 +1122,29 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
                       strokeWidth={1.5}
                     />
                   )}
-                />
+                >
+                  {showLabels && (
+                    <LabelList
+                      dataKey="v"
+                      position="top"
+                      offset={9}
+                      formatter={(v: unknown) => fmtNum(Number(v), 2)}
+                      style={{
+                        fill: "var(--ink)",
+                        fontSize: 13,
+                        fontWeight: 800,
+                      }}
+                    />
+                  )}
+                </Area>
               </AreaChart>
             </ResponsiveContainer>
           </div>
-          <div className="mt-1 text-sm text-sub">
-            <span className="text-pr">●</span> buổi lập kỷ lục
-          </div>
+          {by === "session" && metric === "kg" && prDates.size > 0 && (
+            <div className="mt-1 text-sm text-sub">
+              <span className="text-pr">●</span> buổi lập kỷ lục
+            </div>
+          )}
           <div className="mt-3 grid grid-cols-3 gap-2">
             {isWeight ? (
               <>
@@ -1162,12 +1161,7 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
                   value={rec.bestE1rm ? fmtNum(rec.bestE1rm.value) : "–"}
                   unit="kg"
                 />
-                <Kpi
-                  className="bg-card2" small
-                  label={`${hist.length} buổi`}
-                  value={`${grow > 0 ? "+" : ""}${grow}%`}
-                  color={grow > 0 ? "var(--accent)" : undefined}
-                />
+                <Kpi className="bg-card2" small label="Số buổi" value={hist.length} />
               </>
             ) : (
               <>
@@ -1181,8 +1175,8 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
                 <Kpi
                   className="bg-card2" small
                   label="Tăng"
-                  value={`${grow > 0 ? "+" : ""}${grow}%`}
-                  color={grow > 0 ? "var(--accent)" : undefined}
+                  value={`${delta > 0 ? "+" : ""}${fmtNum(delta)}`}
+                  color={delta > 0 ? "var(--accent)" : undefined}
                 />
               </>
             )}

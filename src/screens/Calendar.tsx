@@ -23,6 +23,7 @@ import {
   isDeload,
   isOverridden,
   matchActivities,
+  periodSummary,
   planDayFor,
   weekDays,
 } from "../lib/training";
@@ -129,25 +130,15 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
   const cells = Array.from({ length: 42 }, (_, i) =>
     addDays(gridStart, i),
   ).filter((d, i) => i < 35 || d < next);
-  // 3 ô dưới lịch: đều tính TUẦN NÀY
+  // Tổng kết dưới lịch: tuần này hoặc tháng đang xem
+  const [span, setSpan] = useState<"week" | "month">("week");
   const mon = mondayOf(today);
-  const inWeek = sessions.filter(
-    (s) =>
-      s.date >= mon &&
-      s.date <= addDays(mon, 6) &&
-      (s.status === "done" || s.status === "partial"),
-  );
-  const strengthDays = new Set(
-    inWeek.filter((s) => s.type === "strength").map((s) => s.date),
-  ).size;
-  const runs = inWeek.filter((s) => s.type === "run");
-  const runKm = runs.reduce((a, s) => a + (s.run?.km ?? 0), 0);
-  const runMin = runs.reduce((a, s) => a + (s.run?.minutes ?? 0), 0);
-  // Thanh vạch: mỗi hoạt động trong tuần 1 vạch, đã tập = tô màu theo loại
-  const segs = weekDays(plan, sessions, mon, today).flatMap((d) =>
-    matchActivities(d.plan, d.sessions),
-  );
-  const doneWeek = segs.filter((a) => a.done).length;
+  const sum =
+    span === "week"
+      ? periodSummary(plan, sessions, mon, addDays(mon, 6), today)
+      : periodSummary(plan, sessions, first, addDays(next, -1), today);
+  const segs = sum.acts;
+  const doneN = segs.filter((a) => a.done).length;
 
   return (
     <div className="space-y-4">
@@ -260,42 +251,74 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
       </div>
 
       <div>
-        <div className="flex items-baseline justify-between px-1">
-          <div className="text-2xl font-extrabold tracking-tight">Tuần này</div>
-          <div className="num text-2xl">
-            {doneWeek}
+        <div className="flex items-center justify-between gap-3 px-1">
+          <div className="flex rounded-full bg-line p-1 text-[14px] font-bold">
+            {(
+              [
+                ["week", "Tuần này"],
+                ["month", MONTHS[f.getMonth()]],
+              ] as const
+            ).map(([v, t]) => (
+              <button
+                key={v}
+                onClick={() => setSpan(v)}
+                className={cx(
+                  "h-9 rounded-full px-4 whitespace-nowrap",
+                  span === v ? "bg-card text-accent shadow-sm" : "text-sub",
+                )}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          <div className="num text-2xl whitespace-nowrap">
+            {doneN}
             <span className="text-lg text-mute">/{segs.length} buổi</span>
           </div>
         </div>
-        {segs.length > 0 && (
-          <div className="mx-1 mt-3 flex gap-1.5">
-            {segs.map((a, i) => (
-              <i
-                key={i}
-                className="h-2.5 flex-1 rounded-full"
-                style={{
-                  background: !a.done
-                    ? "var(--line)"
-                    : a.type === "strength"
-                      ? "var(--accent)"
-                      : "var(--run)",
-                }}
-              />
-            ))}
-          </div>
-        )}
+        {segs.length > 0 &&
+          (span === "week" ? (
+            <div className="mx-1 mt-3 flex gap-1.5">
+              {segs.map((a, i) => (
+                <i
+                  key={i}
+                  className="h-2.5 flex-1 rounded-full"
+                  style={{
+                    background: !a.done
+                      ? "var(--line)"
+                      : a.type === "strength"
+                        ? "var(--accent)"
+                        : "var(--run)",
+                  }}
+                />
+              ))}
+            </div>
+          ) : (
+            // Tháng nhiều buổi → 1 thanh liền: phần tạ, phần chạy, còn lại xám
+            <div className="mx-1 mt-3 flex h-2.5 overflow-hidden rounded-full bg-line">
+              {(["strength", "run"] as const).map((t) => (
+                <i
+                  key={t}
+                  style={{
+                    width: `${(segs.filter((a) => a.done && (t === "strength" ? a.type === "strength" : a.type !== "strength")).length / segs.length) * 100}%`,
+                    background: t === "strength" ? "var(--accent)" : "var(--run)",
+                  }}
+                />
+              ))}
+            </div>
+          ))}
         <div className="mt-3.5 grid grid-cols-2 gap-2.5">
           <Block
             emoji={TYPE_EMOJI.strength}
             bg="var(--lift-b)"
-            v={String(strengthDays)}
+            v={String(sum.strengthDays)}
             k="buổi tạ"
           />
           <Block
             emoji={TYPE_EMOJI.run}
             bg="var(--run-b)"
-            v={runKm ? fmtNum(runKm) : String(runMin)}
-            unit={runKm || !runMin ? "km" : "phút"}
+            v={sum.runKm ? fmtNum(sum.runKm) : String(sum.runMinutes)}
+            unit={sum.runKm || !sum.runMinutes ? "km" : "phút"}
             k="chạy"
           />
         </div>
