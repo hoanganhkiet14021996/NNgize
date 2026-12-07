@@ -10,3 +10,4 @@ src/data/private/*
 private/
 PLAN.md
 ROADMAP.md
+__pycache__/
