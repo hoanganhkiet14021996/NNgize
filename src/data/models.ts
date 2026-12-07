@@ -3,7 +3,7 @@
 import type { Muscle } from '../types'
 
 /** Các bài đã có 3D (id trong exercises.ts = tên file trong public/models/anim) */
-const ANIMATED = new Set(['goblet_squat'])
+const ANIMATED = new Set(['goblet_squat', 'lateral_raise', 'biceps_curl', 'hammer_curl', 'rdl', 'triceps_overhead', 'db_triceps_overhead', 'incline_db_press'])
 
 export const BODY_URL = `${import.meta.env.BASE_URL}models/body.glb`
 

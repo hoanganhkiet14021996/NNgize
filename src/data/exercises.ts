@@ -94,7 +94,13 @@ export const EXERCISES: Exercise[] = [
     'Ngồi sát lưng ghế, tay cầm ngang ngực',
     'Dừng 1 giây khi hai tay chụm lại, về chậm',
   ]),
-  W('triceps_overhead', 'Triceps overhead extension', 'Duỗi tay sau qua đầu', ['triceps'], [], 'Cáp / tạ đơn', 2.5, 60),
+  W('triceps_overhead', 'Cable overhead triceps extension', 'Duỗi tay sau qua đầu (cáp)', ['triceps'], [], 'Cáp', 2.5, 60, [
+    'Quay lưng vào máy, đổ người trước, khuỷu sát hai bên đầu',
+    'Chỉ cẳng tay chuyển động, duỗi hết rồi về chậm',
+  ]),
+  W('db_triceps_overhead', 'Dumbbell overhead triceps extension', 'Duỗi tay sau qua đầu (tạ đơn)', ['triceps'], [], 'Tạ đơn', 2, 60, [
+    'Hai tay ôm 1 quả tạ, khuỷu chĩa lên trời',
+  ]),
   W('biceps_curl', 'Biceps curl', 'Cuốn tay trước', ['biceps'], ['forearms'], 'Tạ đơn / đòn', 1, 60, ['Khuỷu cố định, không đung đưa']),
   W('hammer_curl', 'Hammer curl', 'Cuốn búa', ['biceps', 'forearms'], [], 'Tạ đơn', 1, 60),
   // ── Lưng
