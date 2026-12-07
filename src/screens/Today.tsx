@@ -31,7 +31,9 @@ import {
   targetSets,
   weekDays,
   workingSets,
+  sessionProgress,
 } from "../lib/training";
+import { Ring } from "../components/Visual";
 import { runKindLabel } from "../data/runKinds";
 import { dayChoices } from "../data/templates";
 import { useActiveSession, useStore } from "../store";
@@ -573,14 +575,7 @@ function ActiveHero({
 }) {
   const ex = useStore((st) => st.ex);
   const { main, sub } = splitTitle(s.title);
-  const doneSets = s.entries.reduce(
-    (a, e) => a + e.sets.filter((x) => x.done).length,
-    0,
-  );
-  const totalSets = s.entries.reduce((a, e) => a + e.sets.length, 0);
-  const doneEx = s.entries.filter(
-    (e) => e.sets.length && e.sets.every((x) => x.done),
-  ).length;
+  const p = sessionProgress(s, ex);
   const next = s.entries.find((e) => e.sets.some((x) => !x.done));
   const mins = s.startedAt ? Math.round((Date.now() - s.startedAt) / 60000) : 0;
   return (
@@ -604,25 +599,42 @@ function ActiveHero({
         {main}
       </div>
       {sub && <div className="mt-1 text-lg opacity-85">{sub}</div>}
-      <div className="mt-4 flex gap-6">
-        {(
-          [
-            [`${doneEx}/${s.entries.length}`, "bài"],
-            [`${doneSets}/${totalSets}`, "set"],
-            [String(mins), "phút"],
-          ] as const
-        ).map(([v, k]) => (
-          <div key={k} className="leading-none">
-            <span className="num text-[24px]">{v}</span>
-            <span className="ml-1 text-base font-semibold opacity-80">{k}</span>
+      <div className="mt-4 flex items-center gap-4">
+        <Ring
+          value={p.pct / 100}
+          size={92}
+          stroke={9}
+          color="var(--accent)"
+          track="rgba(255,255,255,.16)"
+        >
+          <span className="num text-[24px] leading-none">
+            {p.pct >= 100 ? "✓" : p.pct}
+            {p.pct < 100 && <span className="text-[14px] opacity-80">%</span>}
+          </span>
+        </Ring>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          {(
+            [
+              [p.doneEx, p.totalEx, "bài", p.totalEx - p.doneEx],
+              [p.doneSets, p.totalSets, "set", p.totalSets - p.doneSets],
+            ] as const
+          ).map(([d, t, k, left]) => (
+            <div key={k} className="flex items-baseline justify-between gap-2 leading-none">
+              <span className="whitespace-nowrap">
+                <span className="num text-[22px]">{d}</span>
+                <span className="num text-[15px] opacity-70">/{t}</span>
+                <span className="ml-1 text-[15px] font-semibold opacity-85">{k}</span>
+              </span>
+              <span className="text-[14px] font-semibold opacity-75">
+                {left ? `còn ${left}` : "xong"}
+              </span>
+            </div>
+          ))}
+          <div className="text-[14px] font-semibold opacity-75">
+            đã {mins} phút
+            {p.totalSets > p.doneSets && `, còn ~${p.minsLeft} phút`}
           </div>
-        ))}
-      </div>
-      <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/20">
-        <div
-          className="h-full rounded-full bg-white"
-          style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }}
-        />
+        </div>
       </div>
       {next && (
         <div className="mt-3 text-[15px]">

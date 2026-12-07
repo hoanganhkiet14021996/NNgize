@@ -652,3 +652,26 @@ export function monthStat(plan: Plan, sessions: Session[], date: string, today: 
     planned: acts.length,
   }
 }
+
+/** Tiến độ buổi đang tập: bài / set đã xong, %, ước tính phút còn lại (mỗi set còn lại ~40s + nghỉ của bài). */
+export function sessionProgress(s: Session, find: (id: string) => Exercise | undefined) {
+  let doneSets = 0
+  let totalSets = 0
+  let doneEx = 0
+  let sec = 0
+  for (const e of s.entries) {
+    const d = e.sets.filter((x) => x.done).length
+    doneSets += d
+    totalSets += e.sets.length
+    if (e.sets.length && d === e.sets.length) doneEx++
+    sec += (e.sets.length - d) * (40 + (find(e.exerciseId)?.rest ?? 90))
+  }
+  return {
+    doneSets,
+    totalSets,
+    doneEx,
+    totalEx: s.entries.length,
+    pct: totalSets ? Math.round((doneSets / totalSets) * 100) : 0,
+    minsLeft: Math.round(sec / 60),
+  }
+}

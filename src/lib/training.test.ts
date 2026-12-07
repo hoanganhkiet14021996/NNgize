@@ -3,7 +3,7 @@ import { findExercise } from '../data/exercises'
 import { samplePlan } from '../data/samplePlan'
 import type { Session } from '../types'
 import { mondayOf, parsePace } from './date'
-import { pickableDays, cycleWeek, deloadSets, e1rm, estimateMinutes, muscleLoad, exerciseHistory, isDeload, lastPerformance, planDayFor, dayActivities, matchActivities, records, sessionPRs, suggest, weekDays, weekSummary, exerciseSeries, periodSummary, monthStat } from './training'
+import { pickableDays, cycleWeek, deloadSets, e1rm, estimateMinutes, muscleLoad, exerciseHistory, isDeload, lastPerformance, planDayFor, dayActivities, matchActivities, records, sessionPRs, suggest, weekDays, weekSummary, exerciseSeries, periodSummary, monthStat, sessionProgress } from './training'
 
 const bench = findExercise('bench_press')!
 const pushup = findExercise('push_up')!
@@ -254,4 +254,13 @@ test('thống kê tháng: tới hôm nay, trung bình theo tuần', () => {
   const prev = monthStat(samplePlan('2026-11-30'), ss, '2026-11-30', '2026-12-07')
   expect(prev.done).toBe(0)
   expect(prev.planned).toBe(0) // trước buổi đầu tiên không tính kế hoạch
+})
+
+test('tiến độ buổi đang tập', () => {
+  const s = sess('a', '2026-12-07', [[60, 8], [60, 8], [60, 8]])
+  s.entries[0].sets[2].done = false
+  s.entries.push({ id: 'x', exerciseId: 'push_up', sets: [{ id: 'y', reps: 10, done: true }] })
+  const p = sessionProgress(s, findExercise)
+  expect([p.doneSets, p.totalSets, p.doneEx, p.totalEx, p.pct]).toEqual([3, 4, 1, 2, 75])
+  expect(p.minsLeft).toBe(Math.round((40 + bench.rest) / 60))
 })

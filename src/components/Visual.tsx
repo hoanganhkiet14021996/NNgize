@@ -113,12 +113,14 @@ export function Ring({
   size = 64,
   stroke = 7,
   color = "var(--accent)",
+  track = "var(--card2)",
   children,
 }: {
   value: number;
   size?: number;
   stroke?: number;
   color?: string;
+  track?: string;
   children?: ReactNode;
 }) {
   const r = (size - stroke) / 2;
@@ -132,7 +134,7 @@ export function Ring({
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="var(--card2)"
+          stroke={track}
           strokeWidth={stroke}
         />
         <circle
@@ -144,7 +146,7 @@ export function Ring({
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={`${c * v} ${c}`}
-          style={{ transition: "stroke-dasharray .25s linear" }}
+          style={{ transition: "stroke-dasharray .25s linear", opacity: v > 0 ? 1 : 0 }}
         />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
@@ -256,3 +258,4 @@ export function Bars({
     </div>
   );
 }
+

@@ -14,7 +14,7 @@ import {
   Trash2,
   Trophy,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ExerciseInfo, ExercisePicker } from "../components/ExerciseUI";
 import { Ring } from "../components/Visual";
 import {
@@ -37,6 +37,7 @@ import {
   sessionPRs,
   suggest,
   workingSets,
+  sessionProgress,
 } from "../lib/training";
 import { useStore } from "../store";
 import type { Exercise, Session, SessionEntry, SetLog } from "../types";
@@ -118,7 +119,8 @@ export function Workout({
             <List size={18} />
           </button>
         </div>
-        <div className="flex gap-1">
+        {n > 0 && <ProgressBlock session={session} />}
+        <div className="mt-2.5 flex gap-1">
           {session.entries.map((e, i) => {
             const d = e.sets.filter((x) => x.done).length;
             return (
@@ -301,6 +303,39 @@ export function Workout({
         session={session}
         onDone={onClose}
       />
+    </div>
+  );
+}
+
+/** Vòng % + đã xong / còn lại (bài, set, phút ước tính). */
+function ProgressBlock({ session }: { session: Session }) {
+  const ex = useStore((s) => s.ex);
+  const p = sessionProgress(session, ex);
+  const leftEx = p.totalEx - p.doneEx;
+  const leftSets = p.totalSets - p.doneSets;
+  const col = (big: ReactNode, label: string) => (
+    <div className="min-w-0 flex-1">
+      <div className="truncate leading-none">{big}</div>
+      <div className="mt-1 truncate text-[13px] font-semibold text-sub">{label}</div>
+    </div>
+  );
+  const frac = (d: number, t: number) => (
+    <>
+      <span className="num text-[22px]">{d}</span>
+      <span className="num text-[15px] text-mute">/{t}</span>
+    </>
+  );
+  return (
+    <div className="flex items-center gap-3 rounded-3xl bg-card px-3.5 py-3">
+      <Ring value={p.pct / 100} size={58} stroke={7}>
+        <span className="num text-[16px]">{p.pct >= 100 ? "✓" : `${p.pct}%`}</span>
+      </Ring>
+      {col(frac(p.doneEx, p.totalEx), leftEx ? `bài, còn ${leftEx}` : "bài, xong")}
+      {col(frac(p.doneSets, p.totalSets), leftSets ? `set, còn ${leftSets}` : "set, xong")}
+      {col(
+        <span className="num text-[22px]">{leftSets ? `~${p.minsLeft}` : 0}</span>,
+        "phút còn lại",
+      )}
     </div>
   );
 }
