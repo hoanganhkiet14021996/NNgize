@@ -2,6 +2,7 @@ import { Check, ChevronLeft, ChevronRight, Pencil, Play } from "lucide-react";
 import { useState } from "react";
 import { DayEditSheet } from "../components/DayEditSheet";
 import { DayLogSheet } from "../components/DayLogSheet";
+import { QuickStrengthSheet } from "../components/QuickLog";
 import { SessionEditSheet } from "../components/SessionEditSheet";
 import { Button, Chip, Sheet, cx } from "../components/ui";
 import {
@@ -678,9 +679,9 @@ export function DaySheet({
   const plan = useStore((s) => s.plan);
   const all = useStore((s) => s.sessions);
   const sessions = all.filter((x) => x.date === date);
-  const startStrength = useStore((s) => s.startStrength);
   const day = planDayFor(plan, date);
   const [log, setLog] = useState(false);
+  const [quick, setQuick] = useState(false);
   const [editDay, setEditDay] = useState(false);
   const [editSession, setEditSession] = useState<string>();
   return (
@@ -727,12 +728,7 @@ export function DaySheet({
         <div className="grid grid-cols-2 gap-2">
           <Button
             variant={day?.type === "strength" ? "primary" : "soft"}
-            onClick={() => (
-              onClose(),
-              openWorkout(
-                startStrength(date, day?.type === "strength" ? day : undefined),
-              )
-            )}
+            onClick={() => setQuick(true)}
           >
             <Play size={16} /> Ghi buổi tạ
           </Button>
@@ -760,6 +756,13 @@ export function DaySheet({
                   run: { kind: "easy", target: "" },
                 }
           }
+        />
+      )}
+      {quick && (
+        <QuickStrengthSheet
+          date={date}
+          onClose={() => setQuick(false)}
+          openWorkout={(id) => (onClose(), openWorkout(id))}
         />
       )}
       {editDay && (

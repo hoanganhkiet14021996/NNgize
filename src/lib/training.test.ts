@@ -202,3 +202,15 @@ describe('kho buổi tập', async () => {
     expect(titles).toContain('Đá banh')
   })
 })
+
+describe('quickPrefill (ghi nhanh buổi cũ)', async () => {
+  const { quickPrefill } = await import('./training')
+  const mk = (date: string, w: number, r: number): Session => ({ id: date, date, type: 'strength', title: 'x', status: 'done', entries: [{ id: 'e', exerciseId: 'bench_press', sets: [{ id: 'a', weight: w - 10, reps: 12, done: true }, { id: 'b', weight: w, reps: r, done: true }] }] })
+  it('lấy set nặng nhất của lần gần nhất trước ngày đó', () => {
+    const ss = [mk('2026-12-01', 60, 8), mk('2026-12-05', 65, 7), mk('2026-12-09', 70, 6)]
+    expect(quickPrefill(ss, { exerciseId: 'bench_press', repMin: 6, repMax: 10 }, '2026-12-07')).toEqual({ weight: 65, reps: 7, from: '2026-12-05' })
+  })
+  it('chưa tập lần nào → chỉ rep', () => {
+    expect(quickPrefill([], { exerciseId: 'bench_press', repMin: 6, repMax: 10 }, '2026-12-07')).toEqual({ reps: 10 })
+  })
+})

@@ -2,6 +2,7 @@ import { Check, Pencil, Play, Settings2 } from "lucide-react";
 import { emojiIcon, TYPE_EMOJI, type IconProps } from "../components/icons";
 import { useMemo, useState, type ReactElement } from "react";
 import { DayEditSheet } from "../components/DayEditSheet";
+import { DaySheet } from "./Calendar";
 import { DayLogSheet } from "../components/DayLogSheet";
 import { SessionEditSheet } from "../components/SessionEditSheet";
 import { Card, Sheet, cx } from "../components/ui";
@@ -87,6 +88,7 @@ export function Today({
   const [pickOther, setPickOther] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [editDay, setEditDay] = useState<string>();
+  const [daySheet, setDaySheet] = useState<string>();
   const [editSession, setEditSession] = useState<string>();
   const setDayOverride = useStore((s) => s.setDayOverride);
   const templates = useStore((s) => s.templates);
@@ -159,7 +161,7 @@ export function Today({
 
       <BackupNudge onOpen={openSettings} />
 
-      <WeekStrip onOpen={setEditDay} />
+      <WeekStrip onOpen={setDaySheet} />
 
       {active && (
         <ActiveHero
@@ -364,6 +366,13 @@ export function Today({
 
       {log !== null && (
         <DayLogSheet open onClose={() => setLog(null)} date={today} day={log} />
+      )}
+      {daySheet && (
+        <DaySheet
+          date={daySheet}
+          onClose={() => setDaySheet(undefined)}
+          openWorkout={openWorkout}
+        />
       )}
       {editDay && (
         <DayEditSheet date={editDay} onClose={() => setEditDay(undefined)} />

@@ -37,6 +37,8 @@ interface Actions {
   ex: (id: string) => Exercise | undefined
   startStrength: (date: string, day?: PlanDay) => string
   logDay: (input: { date: string; day?: PlanDay; type: Session['type']; title: string; status: SessionStatus; run?: RunLog; checklistDone?: string[]; feel?: number; pain?: number; note?: string }) => void
+  /** Ghi nhanh buổi tạ đã tập (quên ghi): mỗi bài = số set × kg × rep, lưu thẳng là đã xong */
+  logStrength: (input: { date: string; title: string; planWeekday?: number; rows: { exerciseId: string; planItemId?: string; sets: number; weight?: number; reps?: number }[]; feel?: number; note?: string }) => string
   updateSession: (id: string, patch: Partial<Session>) => void
   deleteSession: (id: string) => void
   finishSession: (id: string, patch: Pick<Session, 'feel' | 'pain' | 'note'>) => void
@@ -125,6 +127,21 @@ export const useStore = create<State & Actions>()(
         logDay: ({ date, day, ...rest }) => {
           const s: Session = { id: uid('d'), date, planWeekday: day?.weekday, entries: [], startedAt: Date.now(), endedAt: Date.now(), ...rest }
           set({ sessions: [...get().sessions, s] })
+        },
+
+        logStrength: ({ date, title, planWeekday, rows, feel, note }) => {
+          const id = uid('w')
+          const entries = rows
+            .filter((r) => r.sets > 0)
+            .map((r) => ({
+              id: uid('e'),
+              exerciseId: r.exerciseId,
+              planItemId: r.planItemId,
+              sets: Array.from({ length: r.sets }, () => ({ id: uid('s'), weight: r.weight, reps: r.reps, done: true })),
+            }))
+          const s: Session = { id, date, type: 'strength', title, planWeekday, status: 'done', entries, feel, note }
+          set({ sessions: [...get().sessions, s] })
+          return id
         },
 
         updateSession: (id, patch) => set({ sessions: mapSession(get().sessions, id, (s) => ({ ...s, ...patch })) }),

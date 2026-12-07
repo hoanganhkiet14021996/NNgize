@@ -146,6 +146,14 @@ export function lastPerformance(
   return best
 }
 
+/** Ghi nhanh buổi cũ: kg + rep điền sẵn = set nặng nhất của lần tập gần nhất (tới ngày `date`). Chưa tập lần nào → rep = rep tối đa của kế hoạch. */
+export function quickPrefill(sessions: Session[], item: Pick<PlanItem, 'exerciseId' | 'repMin' | 'repMax'>, date: string): { weight?: number; reps?: number; from?: string } {
+  const last = lastPerformance(sessions, item.exerciseId, { beforeDate: date })
+  if (!last) return { reps: item.repMax || item.repMin || undefined }
+  const top = last.sets.reduce((a, b) => ((b.weight ?? 0) > (a.weight ?? 0) || ((b.weight ?? 0) === (a.weight ?? 0) && (b.reps ?? 0) > (a.reps ?? 0)) ? b : a))
+  return { weight: top.weight, reps: top.reps, from: last.date }
+}
+
 // ── Gợi ý tăng tạ (double progression) ──────────────────────────
 
 export interface Suggestion {
