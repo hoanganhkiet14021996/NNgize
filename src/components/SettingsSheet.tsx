@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { todayKey } from "../lib/date";
 import { buildReport } from "../lib/report";
 import { useStore } from "../store";
+import { AccountCard } from "./AccountCard";
 import { Button, ConfirmButton, Label, Sheet, cx } from "./ui";
 
 export function SettingsSheet({
@@ -35,6 +36,7 @@ export function SettingsSheet({
   return (
     <Sheet open={open} onClose={onClose} title="Cài đặt & dữ liệu">
       <div className="space-y-5">
+        <AccountCard />
         <div>
           <Label>Báo cáo cho AI</Label>
           <div className="mb-2 grid grid-cols-3 gap-1.5">

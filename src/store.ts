@@ -23,6 +23,8 @@ interface State {
   customExercises: Exercise[]
   /** Kho buổi tập */
   templates: WorkoutTemplate[]
+  /** Buổi tập đã đổi trên máy này, chờ đẩy lên Supabase: id → lúc đổi (ms). Buổi không còn trong `sessions` = đã xoá. */
+  outbox: Record<string, number>
   /** Các lần đo cơ thể (InBody…) */
   body: BodyLog[]
   settings: Settings
@@ -88,6 +90,7 @@ export const useStore = create<State & Actions>()(
         sessions: [],
         customExercises: [],
         templates: defaultTemplates(),
+        outbox: {},
         body: [],
         settings: { restTimer: true, vibrate: true, sound: true },
 
@@ -292,10 +295,11 @@ export const useStore = create<State & Actions>()(
         }
         if (version < 5 && s.plan) s.plan = { ...s.plan, overrides: { ...(s.plan.overrides ?? {}), ...racePlanOverrides() } }
         if (version < 6 && !s.templates) s.templates = defaultTemplates()
+        if (!s.outbox) s.outbox = {}
         return s as State & Actions
       },
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ plan: s.plan, sessions: s.sessions, customExercises: s.customExercises, templates: s.templates, body: s.body, settings: s.settings, restUntil: s.restUntil, restTotal: s.restTotal }),
+      partialize: (s) => ({ plan: s.plan, sessions: s.sessions, customExercises: s.customExercises, templates: s.templates, outbox: s.outbox, body: s.body, settings: s.settings, restUntil: s.restUntil, restTotal: s.restTotal }),
     },
   ),
 )
