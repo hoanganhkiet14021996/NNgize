@@ -1,5 +1,6 @@
 import type { Plan } from '../types'
 import { it } from './planBuilder'
+import { racePlanOverrides } from './racePlan'
 
 /** Lịch tập của Nam (công khai được — không có ghi chú sức khoẻ). 2026-12-04. */
 export function samplePlan(cycleStart: string): Plan {
@@ -10,6 +11,7 @@ export function samplePlan(cycleStart: string): Plan {
     deloadWeek: 0,
     deloadPct: 40,
     notes: ['Mỗi tuần: 3 buổi tạ · 3 buổi chạy · 1 đá banh'],
+    overrides: racePlanOverrides(),
     days: [
       { weekday: 1, type: 'strength', title: 'Push (Vai)', items: [
         it('arnold_press', 3, 8, 10),

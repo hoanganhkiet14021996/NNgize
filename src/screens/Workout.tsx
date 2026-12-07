@@ -347,7 +347,7 @@ function EntryView({
   const ex = s.ex(entry.exerciseId);
   const planItem = useMemo(
     () =>
-      s.plan.days
+      [...s.plan.days, ...Object.values(s.plan.overrides ?? {})]
         .flatMap((d) => d.items)
         .find((it) => it.id === entry.planItemId),
     [s.plan, entry.planItemId],
@@ -404,7 +404,7 @@ function EntryView({
     patch({ done: true });
     if (s.settings.vibrate) vibrate(30);
     if (s.settings.restTimer && ex)
-      s.startRest(restFor(ex, s.settings.restSec));
+      s.startRest(restFor(ex, s.settings.restSec, planItem?.rest));
     const nxt = entry.sets.findIndex((x, i) => i !== sel && !x.done);
     if (nxt >= 0) setSel(nxt);
   };

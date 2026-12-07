@@ -2,10 +2,10 @@
 import sharp from 'sharp'
 
 const svg = (size, pad) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#0b1320"/>
+  <rect width="512" height="512" fill="#18181b"/>
   <g transform="translate(256 256) scale(${1 - pad}) translate(-256 -256)">
-    <text x="256" y="338" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="250" letter-spacing="-12" fill="#3cc6b6">NN</text>
-    <rect x="136" y="372" width="240" height="22" rx="11" fill="#3cc6b6" opacity="0.55"/>
+    <text x="256" y="338" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="250" letter-spacing="-12" fill="#d9b66e">NN</text>
+    <rect x="136" y="372" width="240" height="22" rx="11" fill="#d9b66e" opacity="0.55"/>
   </g>
 </svg>`
 

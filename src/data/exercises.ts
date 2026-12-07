@@ -206,6 +206,7 @@ export const EXERCISES: Exercise[] = [
   W('cable_crunch', 'Cable crunch', 'Gập bụng cáp quỳ', ['core'], [], 'Cáp', 2.5, 60),
   W('ab_crunch_machine', 'Ab crunch machine', 'Gập bụng máy', ['core'], [], 'Máy', 5, 60),
   B('ab_wheel', 'Ab wheel rollout', 'Lăn bánh xe bụng', ['core'], ['lats'], 'Bánh xe', 60),
+  T('single_leg_balance', 'Single-leg balance', 'Đứng 1 chân (vịn tường khi cần)', ['calves'], ['core'], 'Không', 20, ['Đứng thẳng, gối hơi chùng', 'Khó hơn: nhắm mắt hoặc đứng trên gối mềm'], true),
   { ...W('pallof_press', 'Pallof press', 'Chống xoay cáp (core)', ['core'], [], 'Cáp', 2.5, 45), perSide: true },
 ]
 

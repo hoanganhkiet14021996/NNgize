@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { findExercise } from './data/exercises'
+import { racePlanOverrides } from './data/racePlan'
 import { samplePlan } from './data/samplePlan'
 import { mondayOf, todayKey, weekdayOf } from './lib/date'
 import { uid } from './lib/ids'
@@ -232,8 +233,8 @@ export const useStore = create<State & Actions>()(
     },
     {
       name: 'nngize.v1',
-      version: 4,
-      // v2: bỏ chu kỳ giảm tải. v3: thay bằng lịch mới của người dùng (giữ nguyên các buổi đã ghi). v4: bỏ ghi chú tạm "Chi tiết bổ sung sau" ở ngày chạy
+      version: 5,
+      // v2: bỏ chu kỳ giảm tải. v3: thay bằng lịch mới của người dùng (giữ nguyên các buổi đã ghi). v4: bỏ ghi chú tạm "Chi tiết bổ sung sau" ở ngày chạy. v5: áp lịch half marathon theo ngày 7/12–17/1 (buổi đã ghi giữ nguyên)
       migrate: (persisted, version) => {
         const s = persisted as Partial<State>
         if (version < 2 && s.plan) s.plan = { ...s.plan, deloadWeek: 0 }
@@ -247,6 +248,7 @@ export const useStore = create<State & Actions>()(
             overrides: s.plan.overrides && Object.fromEntries(Object.entries(s.plan.overrides).map(([k, d]) => [k, clean(d)])),
           }
         }
+        if (version < 5 && s.plan) s.plan = { ...s.plan, overrides: { ...(s.plan.overrides ?? {}), ...racePlanOverrides() } }
         return s as State & Actions
       },
       storage: createJSONStorage(() => localStorage),

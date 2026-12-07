@@ -98,7 +98,7 @@ export function Progress() {
 
   return (
     <div className="space-y-5">
-      <header className="text-[34px] leading-tight font-extrabold tracking-tight">
+      <header className="text-[27px] leading-tight font-extrabold tracking-tight">
         Tiến bộ
       </header>
 
@@ -148,7 +148,7 @@ export function Progress() {
             key={k}
             onClick={() => setTab(k)}
             className={cx(
-              "pb-2.5 text-[19px] font-extrabold",
+              "pb-2.5 text-[16px] font-extrabold",
               tab === k
                 ? "text-ink shadow-[inset_0_-3px_0_var(--accent)]"
                 : "text-mute",
@@ -188,8 +188,8 @@ function Seg<T extends string>({
           key={k}
           onClick={() => onChange(k)}
           className={cx(
-            "flex-1 rounded-full py-2 text-[15px] font-bold",
-            value === k ? "bg-card text-ink shadow-sm" : "text-sub",
+            "flex-1 rounded-full py-2 text-[14px] font-bold",
+            value === k ? "bg-card text-accent shadow-sm" : "text-sub",
           )}
         >
           {l}
@@ -214,12 +214,12 @@ function Stat({
   return (
     <div className="min-w-0 px-1">
       <div className="truncate leading-none" style={{ color }}>
-        <span className="num text-[42px]">{v}</span>
+        <span className="num text-[32px]">{v}</span>
         {unit && (
           <span className="ml-0.5 text-lg font-bold text-mute">{unit}</span>
         )}
       </div>
-      <div className="mt-1.5 text-[15px] font-semibold text-sub">{k}</div>
+      <div className="mt-1.5 text-[14px] font-semibold text-sub">{k}</div>
     </div>
   );
 }
@@ -248,7 +248,7 @@ function Kpi({
     <div className={cx("min-w-0 rounded-3xl bg-card py-3.5 text-center", small ? "px-1.5" : "px-3", className)}>
       <div className="truncate leading-none">
         <span
-          className={cx("num", small ? "text-[24px]" : "text-[32px]")}
+          className={cx("num", small ? "text-[19px]" : "text-[25px]")}
           style={{ color }}
         >
           {value}
@@ -257,7 +257,7 @@ function Kpi({
           <span className="ml-0.5 text-sm font-bold text-mute">{unit}</span>
         )}
       </div>
-      <div className="mt-1.5 truncate text-[15px] font-semibold text-sub">
+      <div className="mt-1.5 truncate text-[14px] font-semibold text-sub">
         {label}
       </div>
       {note && (
@@ -336,8 +336,8 @@ function PrCard() {
         {ex(top.exerciseId)?.name}
       </div>
       <div className="mt-1 leading-none whitespace-nowrap">
-        <span className="num text-[68px]">{kg(top.weight)}</span>
-        <span className="num ml-1.5 text-[26px] opacity-80">kg × {top.reps}</span>
+        <span className="num text-[50px]">{kg(top.weight)}</span>
+        <span className="num ml-1.5 text-[20px] opacity-80">kg × {top.reps}</span>
       </div>
       {top.kind === "weight" && top.prevWeight > 0 && (
         <span
@@ -348,7 +348,7 @@ function PrCard() {
         </span>
       )}
       {r.length > 1 && (
-        <div className="mt-3 text-[15px] opacity-75">
+        <div className="mt-3 text-[14px] opacity-75">
           Cùng buổi:{" "}
           {r
             .slice(1)
@@ -518,14 +518,14 @@ function WeightsTab({ onOpen }: { onOpen: (id: string) => void }) {
   const scale = Math.max(24, ...sets);
   return (
     <div className="space-y-3">
-      <p className="px-0.5 text-[15px] text-sub">
+      <p className="px-0.5 text-[14px] text-sub">
         Tính từ trước tới giờ. Bấm vào bài để xem chi tiết.
       </p>
       {groups.map((g) => (
         <div key={g.key}>
           <div className="mb-2 flex items-baseline gap-2.5 px-0.5">
-            <span className="text-[22px] font-extrabold">{g.title}</span>
-            <span className="text-[15px] text-sub">{g.hint}</span>
+            <span className="text-[18px] font-extrabold">{g.title}</span>
+            <span className="text-[14px] text-sub">{g.hint}</span>
           </div>
           <div className="divide-y divide-line overflow-hidden rounded-3xl bg-card">
             {g.ids.map((id) => (
@@ -537,7 +537,7 @@ function WeightsTab({ onOpen }: { onOpen: (id: string) => void }) {
 
       <div className="rounded-3xl bg-card p-4">
         <div className="text-xl font-extrabold">Số set mỗi nhóm cơ tuần này</div>
-        <div className="mt-1 flex items-center gap-2 text-[15px] text-sub">
+        <div className="mt-1 flex items-center gap-2 text-[14px] text-sub">
           <span
             className="inline-block h-3 w-6 rounded-[4px]"
             style={{ background: "var(--lift-2)" }}
@@ -547,7 +547,7 @@ function WeightsTab({ onOpen }: { onOpen: (id: string) => void }) {
         {MUSCLE_GROUPS.map((g, i) => (
           <div
             key={g.label}
-            className="mt-3 grid grid-cols-[84px_1fr_34px] items-center gap-2.5 text-[15px]"
+            className="mt-3 grid grid-cols-[84px_1fr_34px] items-center gap-2.5 text-[14px]"
           >
             <span className="text-sub">{g.label}</span>
             <div className="relative h-3.5 rounded-full bg-line">
@@ -617,10 +617,10 @@ function ExRow({ id, onOpen }: { id: string; onOpen: () => void }) {
       className="grid w-full grid-cols-[1fr_76px] items-center gap-3 px-4 py-3.5 text-left active:bg-card2"
     >
       <div className="min-w-0">
-        <div className="truncate text-[17px] font-bold">{e?.name ?? id}</div>
+        <div className="truncate text-[15px] font-bold">{e?.name ?? id}</div>
         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <span className="leading-none whitespace-nowrap">
-            <span className="num text-[30px]">{best.v}</span>
+            <span className="num text-[24px]">{best.v}</span>
             <span className="num ml-1.5 text-lg text-sub">{best.u}</span>
           </span>
           <StatusChip status={trend.status} flat={trend.flat} />
@@ -694,13 +694,13 @@ function RunTab({
           <div>
             <div className="text-lg font-bold">Tuần này</div>
             <div className="leading-none">
-              <span className="num text-[40px]">
+              <span className="num text-[30px]">
                 {fmtNum(cur.minutes, 0)}
               </span>
               <span className="num ml-1 text-lg text-mute">phút</span>
               {cur.km > 0 && (
                 <>
-                  <span className="num ml-3 text-[28px]">
+                  <span className="num ml-3 text-[22px]">
                     {fmtNum(cur.km)}
                   </span>
                   <span className="num ml-1 text-lg text-mute">km</span>
@@ -708,7 +708,7 @@ function RunTab({
               )}
             </div>
           </div>
-          <span className="rounded-full bg-run-soft px-3 py-1 text-[15px] font-bold text-run">
+          <span className="rounded-full bg-run-soft px-3 py-1 text-[14px] font-bold text-run">
             {cur.count} buổi
           </span>
         </div>
@@ -783,9 +783,9 @@ function BodyTab() {
           : "bad";
     return (
       <div className="rounded-3xl bg-card p-4">
-        <div className="text-[15px] font-semibold text-sub">{label}</div>
+        <div className="text-[14px] font-semibold text-sub">{label}</div>
         <div className="mt-0.5 leading-none">
-          <span className="num text-[30px]">
+          <span className="num text-[24px]">
             {v === undefined ? "–" : fmtNum(v)}
           </span>
           {v !== undefined && (
@@ -830,7 +830,7 @@ function BodyTab() {
         </Empty>
       ) : (
         <>
-          <div className="px-0.5 text-[15px] text-sub">
+          <div className="px-0.5 text-[14px] text-sub">
             Lần đo gần nhất {formatShort(last.date)}
             {prev && `, so với ${formatShort(prev.date)}`}
           </div>
@@ -841,7 +841,7 @@ function BodyTab() {
             {tile("BMI", "bmi", "", 0)}
           </div>
           {last.weight && last.fatPct !== undefined && (
-            <div className="px-0.5 text-[15px] text-sub">
+            <div className="px-0.5 text-[14px] text-sub">
               Khối mỡ ≈{" "}
               <b className="tnum">
                 {fmtNum((last.weight * last.fatPct) / 100)} kg
@@ -1047,9 +1047,9 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
           <div className="flex items-start gap-3 rounded-3xl bg-accent-soft p-4">
             <span className="text-3xl">🎯</span>
             <div className="min-w-0">
-              <div className="text-[15px] font-semibold text-sub">Gợi ý buổi tới</div>
+              <div className="text-[14px] font-semibold text-sub">Gợi ý buổi tới</div>
               <div className="leading-tight">
-                <span className="num text-[30px]">
+                <span className="num text-[24px]">
                   {sug.weight ? `${kg(sug.weight)} kg × ` : ""}
                   {sug.reps}
                   {mode === "time" ? " giây" : " rep"}
@@ -1060,9 +1060,9 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
                   </span>
                 )}
               </div>
-              <div className="mt-1 text-[15px] text-sub">{sug.reason}</div>
+              <div className="mt-1 text-[14px] text-sub">{sug.reason}</div>
               {nextUp && (
-                <div className="mt-2 text-[15px] font-semibold text-accent">
+                <div className="mt-2 text-[14px] font-semibold text-accent">
                   📈 Lần tăng tạ tới: {kg(nextUp.weight)} kg (+{kg(nextUp.inc)}) khi
                   đủ {nextUp.reps} rep × {nextUp.sets} set ở {kg(nextUp.at)} kg
                 </div>
@@ -1200,7 +1200,7 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
                   className="flex items-center justify-between gap-3 py-2 text-sm"
                 >
                   <span className="text-sub">{formatShort(h.date)}</span>
-                  <span className="num text-right text-[17px] font-semibold">
+                  <span className="num text-right text-[15px] font-semibold">
                     {h.sets
                       .map((x) =>
                         isWeight ? `${kg(x.weight ?? 0)}×${x.reps}` : x.reps,

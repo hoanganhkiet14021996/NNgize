@@ -1,6 +1,6 @@
 // Toàn bộ phép tính tập luyện (thuần, có test). Component không tự tính lại.
 import type { DayType, Exercise, Muscle, Plan, PlanDay, PlanItem, Session, SessionEntry, SetLog } from '../types'
-import { addDays, diffDays, mondayOf, weekdayOf } from './date'
+import { addDays, diffDays, formatShort, mondayOf, weekdayOf, WEEKDAY_LONG } from './date'
 
 // ── Chu kỳ & deload ─────────────────────────────────────────────
 
@@ -67,6 +67,31 @@ export function matchActivities(day: PlanDay | undefined, sessions: Session[]): 
   return out
 }
 
+/** Buổi có thể chép sang ngày `date`: buổi theo ngày quanh đó (7 ngày trước → 14 ngày sau, mỗi tên 1 lần, gần nhất trước) rồi lịch lặp hằng tuần. Bỏ chạy tối / hoạt động thêm của ngày gốc. */
+export function pickableDays(plan: Plan, date: string, type?: DayType): { day: PlanDay; label: string; key: string }[] {
+  const ok = (d: PlanDay) => d.type !== 'rest' && (!type || d.type === type)
+  const strip = (d: PlanDay): PlanDay => ({ ...d, items: [...d.items], run: d.type === 'strength' ? undefined : d.run, extras: undefined })
+  const lo = addDays(date, -7)
+  const hi = addDays(date, 14)
+  const dist = (k: string) => Math.abs(diffDays(date, k))
+  const near = Object.entries(plan.overrides ?? {})
+    .filter(([k, d]) => k !== date && k >= lo && k <= hi && ok(d))
+    .sort(([a], [b]) => dist(a) - dist(b) || a.localeCompare(b))
+  const seen = new Set<string>()
+  const out: { day: PlanDay; label: string; key: string }[] = []
+  for (const [k, d] of near) {
+    if (seen.has(d.title)) continue
+    seen.add(d.title)
+    out.push({ day: strip(d), label: formatShort(k), key: k })
+  }
+  for (const d of plan.days) {
+    if (!ok(d) || seen.has(d.title)) continue
+    seen.add(d.title)
+    out.push({ day: strip(d), label: `Mọi ${WEEKDAY_LONG[d.weekday]}`, key: `w${d.weekday}` })
+  }
+  return out
+}
+
 export const isOverridden = (plan: Plan, date: string) => !!plan.overrides?.[date]
 
 export function runTargetFor(plan: Plan, day: PlanDay, date: string): string | undefined {
@@ -80,9 +105,9 @@ export function targetSets(plan: Plan, item: PlanItem, date: string): number {
   return isDeload(plan, date) ? deloadSets(item.sets, plan.deloadPct) : item.sets
 }
 
-/** Thời gian nghỉ (giây): cài đặt cố định nếu có, không thì theo bài. */
-export function restFor(ex: Pick<Exercise, 'rest'>, fixed?: number): number {
-  return fixed && fixed > 0 ? fixed : ex.rest
+/** Thời gian nghỉ (giây): cài đặt cố định nếu có, rồi theo kế hoạch của bài, không thì theo bài. */
+export function restFor(ex: Pick<Exercise, 'rest'>, fixed?: number, planned?: number): number {
+  return fixed && fixed > 0 ? fixed : planned && planned > 0 ? planned : ex.rest
 }
 
 // ── Set & lần tập trước ─────────────────────────────────────────

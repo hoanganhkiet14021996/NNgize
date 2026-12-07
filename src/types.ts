@@ -51,6 +51,8 @@ export interface PlanItem {
   /** Nhóm hiển thị trong buổi: Chính / Chân / Core / Prehab… */
   block?: string
   note?: string
+  /** Nghỉ giữa set cho bài này (giây). Trống = theo bài */
+  rest?: number
 }
 
 export type RunKind = 'zone2' | 'long' | 'interval' | 'easy' | 'tempo' | 'recovery'

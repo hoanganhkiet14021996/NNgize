@@ -131,10 +131,10 @@ export function Today({
     <div className="space-y-5">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-[34px] leading-none font-extrabold tracking-tight">
+          <h1 className="text-[27px] leading-none font-extrabold tracking-tight">
             {WEEKDAY_LONG[weekdayOf(today)]}
           </h1>
-          <div className="mt-1.5 text-[17px] text-sub">
+          <div className="mt-1.5 text-[15px] text-sub">
             {MONTH_LONG(today)}
             {hasCycle(plan) && (
               <>
@@ -186,10 +186,10 @@ export function Today({
                 <span className="text-4xl">🌙</span>
                 <EditBtn onClick={() => setEditDay(today)} />
               </div>
-              <div className="mt-3 text-[28px] leading-tight font-extrabold">
+              <div className="mt-3 text-[22px] leading-tight font-extrabold">
                 {day?.title && day.title !== "Nghỉ" ? day.title : "Nghỉ ngơi"}
               </div>
-              <div className="mt-1 text-[17px] text-sub">
+              <div className="mt-1 text-[15px] text-sub">
                 Hôm nay không có lịch tập. Muốn tập thì bấm Thêm buổi.
               </div>
             </div>
@@ -204,15 +204,15 @@ export function Today({
           <div className="divide-y divide-line rounded-3xl bg-card px-4">
             {rest.map((a, i) => (
               <div key={i} className="flex items-center gap-3 py-3.5">
-                <span className="text-[28px] leading-none">
+                <span className="text-[22px] leading-none">
                   {TYPE_EMOJI[a.type]}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[17px] font-bold">{a.title}</div>
+                  <div className="truncate text-[15px] font-bold">{a.title}</div>
                   {(a.title === "Chạy tối" && day
                     ? runTargetFor(plan, day, today)
                     : a.target) && (
-                    <div className="truncate text-[15px] text-sub">
+                    <div className="truncate text-[14px] text-sub">
                       {a.title === "Chạy tối" && day
                         ? runTargetFor(plan, day, today)
                         : a.target}
@@ -221,7 +221,7 @@ export function Today({
                 </div>
                 <button
                   onClick={() => logActivity(a)}
-                  className="h-11 shrink-0 rounded-full px-5 text-[15px] font-bold text-white active:scale-95"
+                  className="h-11 shrink-0 rounded-full px-5 text-[14px] font-bold text-white active:scale-95"
                   style={{ background: BLOCK[a.type] }}
                 >
                   {a.type === "strength" ? "Bắt đầu" : "Ghi"}
@@ -242,7 +242,7 @@ export function Today({
               <DoneRow key={s.id} s={s} onClick={() => setEditSession(s.id)} />
             ))}
           </div>
-          <p className="mt-2 px-0.5 text-[15px] text-sub">
+          <p className="mt-2 px-0.5 text-[14px] text-sub">
             Bấm vào buổi để sửa số liệu.
           </p>
         </section>
@@ -260,7 +260,7 @@ export function Today({
             onClick={() => setPickOther(!pickOther)}
             className={cx(
               "h-13 rounded-2xl text-base font-bold active:scale-[0.98]",
-              pickOther ? "bg-ink text-bg" : "bg-card",
+              pickOther ? "bg-accent text-on-accent" : "bg-card",
             )}
           >
             ⇄ Đổi buổi
@@ -270,7 +270,7 @@ export function Today({
 
       {pickOther && (
         <div className="rounded-3xl bg-card p-4">
-          <div className="mb-3 text-[15px] text-sub">
+          <div className="mb-3 text-[14px] text-sub">
             Hôm nay tập buổi nào? Lịch tuần cũng đổi theo.
           </div>
           <div className="grid gap-2">
@@ -304,7 +304,7 @@ export function Today({
         title="Thêm buổi hôm nay"
       >
         <div className="space-y-4">
-          <p className="text-[15px] text-sub">
+          <p className="text-[14px] text-sub">
             Ví dụ sáng đã tập tạ, tối chạy thêm thì chọn Chạy. Buổi mới lưu cùng
             ngày, không ảnh hưởng buổi đã tập.
           </p>
@@ -450,7 +450,7 @@ function Hero({
         <span className="flex-1" />
         <EditBtn onClick={onEdit} onColor />
       </div>
-      <div className="mt-2 text-[34px] leading-[1.05] font-extrabold tracking-tight">
+      <div className="mt-2 text-[27px] leading-[1.05] font-extrabold tracking-tight">
         {main}
       </div>
       {sub && <div className="mt-1 text-lg opacity-85">{sub}</div>}
@@ -465,7 +465,7 @@ function Hero({
             ] as const
           ).map(([v, k]) => (
             <div key={k} className="leading-none">
-              <span className="num text-[30px]">{v}</span>
+              <span className="num text-[24px]">{v}</span>
               <span className="ml-1 text-base font-semibold opacity-80">{k}</span>
             </div>
           ))}
@@ -488,8 +488,12 @@ function Hero({
 
       <button
         onClick={strength ? onStart : onLog}
-        className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[17px] font-extrabold active:scale-[0.98]"
-        style={{ color: BLOCK[day.type] }}
+        className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-extrabold active:scale-[0.98]"
+        style={
+          strength
+            ? { background: "var(--accent)", color: "var(--on-accent)" }
+            : { background: "#fff", color: BLOCK[day.type] }
+        }
       >
         {strength ? (
           <>
@@ -523,14 +527,14 @@ function Hero({
                 {r.weight ? (
                   <>
                     <span className="num text-lg">{kgText(r.weight)}</span>
-                    <span className="text-[15px] opacity-80"> kg</span>
-                    {r.up && <span className="ml-0.5 text-[15px]">▲</span>}
-                    <span className="ml-2 text-[15px] opacity-80">
+                    <span className="text-[14px] opacity-80"> kg</span>
+                    {r.up && <span className="ml-0.5 text-[14px]">▲</span>}
+                    <span className="ml-2 text-[14px] opacity-80">
                       {r.sets} × {r.reps}
                     </span>
                   </>
                 ) : (
-                  <span className="text-[15px] font-semibold opacity-90">
+                  <span className="text-[14px] font-semibold opacity-90">
                     {r.sets} × {r.reps}
                   </span>
                 )}
@@ -540,7 +544,7 @@ function Hero({
         </div>
       )}
       {strength && rows.some((r) => r.weight) && (
-        <div className="mt-2.5 text-[15px] opacity-85">
+        <div className="mt-2.5 text-[14px] opacity-85">
           Mức tạ gợi ý theo lần trước. ▲ là lần này nên tăng.
         </div>
       )}
@@ -586,14 +590,14 @@ function ActiveHero({
         tập
       </div>
       {s.date !== today && (
-        <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white/15 px-3 py-2 text-[15px]">
+        <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white/15 px-3 py-2 text-[14px]">
           <span>Buổi này đang ghi cho {formatDay(s.date)}.</span>
           <button onClick={onMoveToToday} className="shrink-0 font-bold">
             Tính là hôm nay
           </button>
         </div>
       )}
-      <div className="mt-2 text-[34px] leading-[1.05] font-extrabold tracking-tight">
+      <div className="mt-2 text-[27px] leading-[1.05] font-extrabold tracking-tight">
         {main}
       </div>
       {sub && <div className="mt-1 text-lg opacity-85">{sub}</div>}
@@ -606,7 +610,7 @@ function ActiveHero({
           ] as const
         ).map(([v, k]) => (
           <div key={k} className="leading-none">
-            <span className="num text-[30px]">{v}</span>
+            <span className="num text-[24px]">{v}</span>
             <span className="ml-1 text-base font-semibold opacity-80">{k}</span>
           </div>
         ))}
@@ -618,7 +622,7 @@ function ActiveHero({
         />
       </div>
       {next && (
-        <div className="mt-3 text-[17px]">
+        <div className="mt-3 text-[15px]">
           <span className="opacity-80">Tiếp theo: </span>
           <span className="font-bold">
             {ex(next.exerciseId)?.name ?? next.exerciseId}
@@ -627,8 +631,8 @@ function ActiveHero({
       )}
       <button
         onClick={onOpen}
-        className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[17px] font-extrabold active:scale-[0.98]"
-        style={{ color: "var(--lift-b)" }}
+        className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-extrabold active:scale-[0.98]"
+        style={{ background: "var(--accent)", color: "var(--on-accent)" }}
       >
         <Play size={20} fill="currentColor" /> Tiếp tục buổi tập
       </button>
@@ -641,7 +645,7 @@ function EditBtn({ onClick, onColor }: { onClick: () => void; onColor?: boolean 
     <button
       onClick={onClick}
       className={cx(
-        "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-semibold",
+        "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-semibold",
         onColor ? "bg-white/20 text-white" : "bg-card2 text-sub",
       )}
     >
@@ -679,14 +683,14 @@ function DoneRow({ s, onClick }: { s: Session; onClick: () => void }) {
       onClick={onClick}
       className="flex w-full items-center gap-3 py-3.5 text-left"
     >
-      <span className="text-[28px] leading-none">{TYPE_EMOJI[s.type]}</span>
+      <span className="text-[22px] leading-none">{TYPE_EMOJI[s.type]}</span>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[17px] font-bold">
+        <div className="truncate text-[15px] font-bold">
           {s.type === "run" && s.run?.kind
             ? `Chạy ${runKindLabel(s.run.kind) ?? ""}`
             : s.title}
         </div>
-        <div className="truncate text-[15px] text-sub">{sessionSummary(s)}</div>
+        <div className="truncate text-[14px] text-sub">{sessionSummary(s)}</div>
       </div>
       <span
         className="grid size-9 shrink-0 place-items-center rounded-full text-white"
@@ -707,12 +711,12 @@ export function DoneCard({ s, onClick }: { s: Session; onClick?: () => void }) {
       <div className="flex items-center gap-3">
         <span className="text-2xl leading-none">{TYPE_EMOJI[s.type]}</span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[17px] font-bold">{s.title}</div>
-          <div className="text-[15px] text-sub">{sessionSummary(s)}</div>
+          <div className="truncate text-[15px] font-bold">{s.title}</div>
+          <div className="text-[14px] text-sub">{sessionSummary(s)}</div>
         </div>
       </div>
       {s.entries.length > 0 && (
-        <div className="mt-2 text-[15px] text-sub">
+        <div className="mt-2 text-[14px] text-sub">
           {s.entries
             .slice(0, 6)
             .map((e) => {
@@ -724,7 +728,7 @@ export function DoneCard({ s, onClick }: { s: Session; onClick?: () => void }) {
           {s.entries.length > 6 && "…"}
         </div>
       )}
-      {s.note && <div className="mt-1 text-[15px] text-sub italic">{s.note}</div>}
+      {s.note && <div className="mt-1 text-[14px] text-sub italic">{s.note}</div>}
     </Card>
   );
 }
@@ -740,7 +744,7 @@ function BackupNudge({ onOpen }: { onOpen: () => void }) {
   return (
     <button
       onClick={onOpen}
-      className="w-full rounded-2xl bg-bad-soft px-4 py-3 text-left text-[15px] font-semibold text-bad"
+      className="w-full rounded-2xl bg-bad-soft px-4 py-3 text-left text-[14px] font-semibold text-bad"
     >
       {last ? `Đã ${days} ngày chưa sao lưu.` : "Chưa sao lưu lần nào."} Dữ liệu
       đang chỉ nằm trên máy này, bấm để sao lưu.
@@ -790,8 +794,8 @@ function WeekStrip({ onOpen }: { onOpen: (date: string) => void }) {
               </span>
               <span
                 className={cx(
-                  "grid h-12 w-full place-items-center rounded-2xl text-[22px] leading-none",
-                  isToday && "ring-2 ring-ink ring-inset",
+                  "grid h-12 w-full place-items-center rounded-2xl text-[18px] leading-none",
+                  isToday && "ring-2 ring-accent ring-inset",
                 )}
                 style={{
                   background: isDone
@@ -809,7 +813,7 @@ function WeekStrip({ onOpen }: { onOpen: (date: string) => void }) {
                   <span className="text-base text-mute">–</span>
                 )}
               </span>
-              <span className="num text-[15px]">{fromKeyDay(d.date)}</span>
+              <span className="num text-[14px]">{fromKeyDay(d.date)}</span>
             </button>
           );
         })}

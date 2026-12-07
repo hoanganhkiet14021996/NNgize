@@ -69,7 +69,7 @@ export function Calendar({
   const [open, setOpen] = useState<string>();
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 rounded-full bg-line p-1 text-[15px] font-bold">
+      <div className="grid grid-cols-2 rounded-full bg-line p-1 text-[14px] font-bold">
         {(
           [
             ["done", "Đã tập"],
@@ -81,7 +81,7 @@ export function Calendar({
             onClick={() => setView(v)}
             className={cx(
               "h-10 rounded-full",
-              view === v ? "bg-card text-ink shadow-sm" : "text-sub",
+              view === v ? "bg-card text-accent shadow-sm" : "text-sub",
             )}
           >
             {t}
@@ -212,7 +212,7 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
                 className={cx(
                   "relative flex aspect-square flex-col items-center justify-center gap-[3px] rounded-[14px] tnum transition active:scale-95",
                   out && "opacity-30",
-                  d === today && "ring-2 ring-ink ring-inset",
+                  d === today && "ring-2 ring-accent ring-inset",
                 )}
                 style={{
                   background: tint ? SOFT[tint] : undefined,
@@ -222,7 +222,7 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
               >
                 <span
                   className={cx(
-                    "text-[15px] leading-none",
+                    "text-[14px] leading-none",
                     tint ? "font-extrabold" : "font-semibold",
                     !tint && (d < today ? "text-mute" : "text-sub"),
                   )}
@@ -509,8 +509,8 @@ function SessionLog({ openWorkout }: { openWorkout: (id: string) => void }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-[28px] font-extrabold tracking-tight">Nhật ký</div>
-        <div className="flex gap-1.5 text-[15px] font-bold">
+        <div className="text-[22px] font-extrabold tracking-tight">Nhật ký</div>
+        <div className="flex gap-1.5 text-[14px] font-bold">
           {(
             [
               ["all", "Tất cả"],
@@ -523,7 +523,7 @@ function SessionLog({ openWorkout }: { openWorkout: (id: string) => void }) {
               onClick={() => setFilter(v)}
               className={cx(
                 "h-10 rounded-full px-3.5",
-                filter === v ? "bg-ink text-bg" : "bg-card text-sub",
+                filter === v ? "bg-accent text-on-accent" : "bg-card text-sub",
               )}
             >
               {t}
@@ -603,7 +603,7 @@ function LogRow({ s, onClick }: { s: Session; onClick: () => void }) {
         <div className="text-[13px] font-semibold text-mute">
           {WEEKDAY_SHORT[weekdayOf(s.date)]}
         </div>
-        <div className="num text-[22px]">{Number(s.date.slice(8))}</div>
+        <div className="num text-[18px]">{Number(s.date.slice(8))}</div>
       </div>
       <i
         className="h-9 rounded-full"
@@ -618,7 +618,7 @@ function LogRow({ s, onClick }: { s: Session; onClick: () => void }) {
       <Icon size={26} className="text-center" />
       <div
         className={cx(
-          "line-clamp-2 text-[17px] leading-snug font-bold",
+          "line-clamp-2 text-[15px] leading-snug font-bold",
           skipped && "text-mute line-through",
         )}
       >
@@ -656,12 +656,12 @@ function Block({
     >
       <div className="flex items-center gap-1.5 leading-none">
         <span className="text-xl">{emoji}</span>
-        <span className="num text-[30px]">{v}</span>
+        <span className="num text-[24px]">{v}</span>
         {unit && (
           <span className="text-base font-bold opacity-85">{unit}</span>
         )}
       </div>
-      <div className="mt-1 text-[15px] font-semibold opacity-90">{k}</div>
+      <div className="mt-1 text-[14px] font-semibold opacity-90">{k}</div>
     </div>
   );
 }
