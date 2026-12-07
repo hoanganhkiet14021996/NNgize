@@ -1,4 +1,5 @@
 import { Pencil, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { formatPace, parsePace } from "../lib/date";
 import { useStore } from "../store";
 import type { SessionStatus } from "../types";
@@ -19,6 +20,8 @@ export function SessionEditSheet({
   const update = useStore((st) => st.updateSession);
   const deleteSession = useStore((st) => st.deleteSession);
   const reopen = useStore((st) => st.reopenSession);
+  const templateFromSession = useStore((st) => st.templateFromSession);
+  const [saved, setSaved] = useState(false);
   const hasOtherActive = useStore((st) =>
     st.sessions.some((x) => x.status === "active" && x.id !== id),
   );
@@ -157,6 +160,13 @@ export function SessionEditSheet({
                 Đang có buổi khác chưa kết thúc — kết thúc buổi đó trước.
               </p>
             )}
+            <Button
+              className="w-full"
+              disabled={saved || !s.entries.length}
+              onClick={() => templateFromSession(id) && setSaved(true)}
+            >
+              {saved ? "Đã lưu vào Kho buổi tập" : "Lưu buổi này vào Kho buổi tập"}
+            </Button>
           </>
         )}
 

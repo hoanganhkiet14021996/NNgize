@@ -16,7 +16,7 @@ const r = (exerciseId: string, sets: number, repMin: number, repMax: number, res
 
 const balance = (sets = 3) => r('single_leg_balance', sets, 30, 30, 20, 'vịn tường khi cần', 'Thăng bằng')
 
-const pushA = (): PlanItem[] => [
+export const pushA = (): PlanItem[] => [
   r('incline_db_press', 4, 6, 10, 120, 'bài chính'),
   r('chest_press_machine', 3, 8, 12, 120),
   r('cable_fly', 2, 12, 15, 90),
@@ -25,7 +25,7 @@ const pushA = (): PlanItem[] => [
   r('triceps_overhead', 3, 10, 12, 60, 'cáp'),
 ]
 
-const pushALight = (): PlanItem[] => [
+export const pushALight = (): PlanItem[] => [
   r('incline_db_press', 3, 6, 10, 120, 'chừa 2–3 rep'),
   r('chest_press_machine', 2, 8, 12, 120),
   r('cable_fly', 2, 12, 15, 90),
@@ -34,14 +34,14 @@ const pushALight = (): PlanItem[] => [
   r('triceps_overhead', 2, 10, 12, 60, 'cáp'),
 ]
 
-const pushATaper = (): PlanItem[] => [
+export const pushATaper = (): PlanItem[] => [
   r('incline_db_press', 2, 6, 10, 120, 'chừa 3 rep'),
   r('chest_press_machine', 2, 8, 12, 120),
   r('lateral_raise', 2, 12, 20, 60),
   r('triceps_overhead', 2, 10, 12, 60, 'cáp'),
 ]
 
-const pull = (): PlanItem[] => [
+export const pull = (): PlanItem[] => [
   r('pull_up', 4, 6, 10, 120, 'bài chính'),
   r('cable_row', 3, 10, 12, 90),
   r('smith_row', 3, 8, 10, 120),
@@ -50,7 +50,7 @@ const pull = (): PlanItem[] => [
   r('biceps_curl', 2, 10, 12, 60),
 ]
 
-const pullTaper = (): PlanItem[] => [
+export const pullTaper = (): PlanItem[] => [
   r('pull_up', 2, 6, 10, 120, 'chừa 3 rep'),
   r('cable_row', 2, 10, 12, 90),
   r('face_pull', 2, 15, 15, 60),
@@ -58,7 +58,7 @@ const pullTaper = (): PlanItem[] => [
 ]
 
 /** Push B (ngực ~35') + chân ngắn (~18', chừa 3 rep). `legSets` = 1 ở tuần giảm. */
-const pushBLegs = (legSets = 2, first = false): PlanItem[] => [
+export const pushBLegs = (legSets = 2, first = false): PlanItem[] => [
   r('smith_bench', 3, 6, 10, 120, 'hoặc Bench press'),
   r('smith_incline_bench', 3, 8, 10, 120),
   r('pec_deck', 2, 12, 15, 90),
@@ -70,7 +70,7 @@ const pushBLegs = (legSets = 2, first = false): PlanItem[] => [
   r('copenhagen', legSets === 1 ? 1 : 2, 20, 20, 30, 'xen kẽ Calf raise', 'Chân'),
 ]
 
-const delts = (): PlanItem[] => [
+export const delts = (): PlanItem[] => [
   r('lateral_raise', 4, 12, 20, 60),
   r('reverse_pec_deck', 3, 15, 15, 60),
   r('triceps_pushdown', 3, 10, 12, 60),

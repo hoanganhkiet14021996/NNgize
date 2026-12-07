@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { DayForm, restDay } from "../components/DayForm";
+import { TemplateLibrary } from "../components/TemplateLibrary";
 import {
   Button,
   Card,
@@ -29,7 +30,8 @@ export function PlanScreen() {
 
   return (
     <div className="space-y-4">
-      <header>
+      <TemplateLibrary />
+      <header className="pt-2">
         <div className="text-xl font-bold">Lịch lặp hằng tuần</div>
         <div className="text-sm text-sub">{plan.name} · lặp lại mỗi tuần. Muốn đổi riêng 1 ngày: bấm ngày đó ở Lịch tập hoặc "Sửa" ở Hôm nay.</div>
       </header>

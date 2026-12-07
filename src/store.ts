@@ -4,10 +4,11 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { findExercise } from './data/exercises'
 import { racePlanOverrides } from './data/racePlan'
 import { samplePlan } from './data/samplePlan'
+import { copyItems, defaultTemplates } from './data/templates'
 import { mondayOf, todayKey, weekdayOf } from './lib/date'
 import { uid } from './lib/ids'
 import { isDeload, lastPerformance, prefillSets, suggest, targetSets } from './lib/training'
-import type { BodyLog, Exercise, Plan, PlanDay, RunLog, Session, SessionStatus, SetLog, Settings } from './types'
+import type { BodyLog, Exercise, Plan, PlanDay, RunLog, Session, SessionStatus, SetLog, Settings, WorkoutTemplate } from './types'
 
 // Lịch riêng (gitignore) nếu có trên máy này, không thì lịch mẫu.
 const privateMods = import.meta.glob<{ myPlan?: (start: string) => Plan }>('./data/private/plan.ts', { eager: true })
@@ -20,6 +21,8 @@ interface State {
   plan: Plan
   sessions: Session[]
   customExercises: Exercise[]
+  /** Kho buổi tập */
+  templates: WorkoutTemplate[]
   /** Các lần đo cơ thể (InBody…) */
   body: BodyLog[]
   settings: Settings
@@ -51,11 +54,16 @@ interface Actions {
   /** Mở lại buổi đã lưu để sửa bài/set (thành 'active') */
   reopenSession: (id: string) => boolean
   addCustomExercise: (e: Omit<Exercise, 'id' | 'custom'>) => string
+  /** Thêm (không có id) hoặc sửa 1 buổi trong kho → id */
+  saveTemplate: (t: Omit<WorkoutTemplate, 'id'> & { id?: string }) => string
+  deleteTemplate: (id: string) => void
+  /** Lưu buổi đã tập vào kho (set = số set đã làm, rep = khoảng rep đã làm) */
+  templateFromSession: (sessionId: string) => string | undefined
   setSettings: (patch: Partial<Settings>) => void
   /** Thêm (không có id) hoặc sửa 1 lần đo */
   saveBody: (log: Omit<BodyLog, 'id'> & { id?: string }) => void
   deleteBody: (id: string) => void
-  importAll: (data: Pick<State, 'plan' | 'sessions' | 'customExercises'> & { body?: BodyLog[] }) => void
+  importAll: (data: Pick<State, 'plan' | 'sessions' | 'customExercises'> & { body?: BodyLog[]; templates?: WorkoutTemplate[] }) => void
   resetAll: () => void
 }
 
@@ -79,6 +87,7 @@ export const useStore = create<State & Actions>()(
         plan: defaultPlan(),
         sessions: [],
         customExercises: [],
+        templates: defaultTemplates(),
         body: [],
         settings: { restTimer: true, vibrate: true, sound: true },
 
@@ -220,6 +229,39 @@ export const useStore = create<State & Actions>()(
           return id
         },
 
+        saveTemplate: (t) => {
+          const list = get().templates
+          if (t.id && list.some((x) => x.id === t.id)) {
+            set({ templates: list.map((x) => (x.id === t.id ? { ...x, ...t, id: x.id } : x)) })
+            return t.id
+          }
+          const id = uid('tpl')
+          set({ templates: [...list, { ...t, id, items: copyItems(t.items) }] })
+          return id
+        },
+        deleteTemplate: (id) => set({ templates: get().templates.filter((t) => t.id !== id) }),
+        templateFromSession: (sessionId) => {
+          const s = get().sessions.find((x) => x.id === sessionId)
+          if (!s) return undefined
+          const items = s.entries
+            .map((e) => {
+              const done = e.sets.filter((x) => x.done && !x.warmup)
+              const sets = done.length ? done : e.sets.filter((x) => !x.warmup)
+              const reps = sets.map((x) => x.reps ?? 0).filter((r) => r > 0)
+              const ex = get().ex(e.exerciseId)
+              return {
+                id: uid('pi'),
+                exerciseId: e.exerciseId,
+                sets: Math.max(1, sets.length),
+                repMin: reps.length ? Math.min(...reps) : 8,
+                repMax: reps.length ? Math.max(...reps) : 12,
+                rest: ex?.rest,
+              }
+            })
+          if (!items.length) return undefined
+          return get().saveTemplate({ title: s.title, items })
+        },
+
         setSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
         saveBody: (log) => {
           const body = get().body
@@ -227,14 +269,14 @@ export const useStore = create<State & Actions>()(
           set({ body: next.sort((a, b) => a.date.localeCompare(b.date)) })
         },
         deleteBody: (id) => set({ body: get().body.filter((b) => b.id !== id) }),
-        importAll: (data) => set({ plan: data.plan, sessions: data.sessions, customExercises: data.customExercises ?? [], body: data.body ?? get().body }),
-        resetAll: () => set({ plan: defaultPlan(), sessions: [], customExercises: [], body: [], restUntil: undefined }),
+        importAll: (data) => set({ plan: data.plan, sessions: data.sessions, customExercises: data.customExercises ?? [], body: data.body ?? get().body, templates: data.templates ?? get().templates }),
+        resetAll: () => set({ plan: defaultPlan(), sessions: [], customExercises: [], body: [], templates: defaultTemplates(), restUntil: undefined }),
       }
     },
     {
       name: 'nngize.v1',
-      version: 5,
-      // v2: bỏ chu kỳ giảm tải. v3: thay bằng lịch mới của người dùng (giữ nguyên các buổi đã ghi). v4: bỏ ghi chú tạm "Chi tiết bổ sung sau" ở ngày chạy. v5: áp lịch half marathon theo ngày 7/12–17/1 (buổi đã ghi giữ nguyên)
+      version: 6,
+      // v2: bỏ chu kỳ giảm tải. v3: thay bằng lịch mới của người dùng (giữ nguyên các buổi đã ghi). v4: bỏ ghi chú tạm "Chi tiết bổ sung sau" ở ngày chạy. v5: áp lịch half marathon theo ngày 7/12–17/1 (buổi đã ghi giữ nguyên). v6: kho buổi tập
       migrate: (persisted, version) => {
         const s = persisted as Partial<State>
         if (version < 2 && s.plan) s.plan = { ...s.plan, deloadWeek: 0 }
@@ -249,10 +291,11 @@ export const useStore = create<State & Actions>()(
           }
         }
         if (version < 5 && s.plan) s.plan = { ...s.plan, overrides: { ...(s.plan.overrides ?? {}), ...racePlanOverrides() } }
+        if (version < 6 && !s.templates) s.templates = defaultTemplates()
         return s as State & Actions
       },
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ plan: s.plan, sessions: s.sessions, customExercises: s.customExercises, body: s.body, settings: s.settings, restUntil: s.restUntil, restTotal: s.restTotal }),
+      partialize: (s) => ({ plan: s.plan, sessions: s.sessions, customExercises: s.customExercises, templates: s.templates, body: s.body, settings: s.settings, restUntil: s.restUntil, restTotal: s.restTotal }),
     },
   ),
 )

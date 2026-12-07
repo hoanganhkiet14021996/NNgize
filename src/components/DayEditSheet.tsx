@@ -1,6 +1,7 @@
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
-import { formatDay, formatShort, WEEK_ORDER, WEEKDAY_LONG, weekdayOf } from "../lib/date";
+import { formatDay, formatShort, WEEKDAY_LONG, weekdayOf } from "../lib/date";
+import { dayChoices } from "../data/templates";
 import { planDayFor, weeklyDay } from "../lib/training";
 import { TYPE_META } from "../screens/Today";
 import { useStore } from "../store";
@@ -17,6 +18,7 @@ export function DayEditSheet({
 }) {
   const plan = useStore((s) => s.plan);
   const setDayOverride = useStore((s) => s.setDayOverride);
+  const templates = useStore((s) => s.templates);
   const updatePlanDay = useStore((s) => s.updatePlanDay);
   const wd = weekdayOf(date);
   const [mode, setMode] = useState<"once" | "weekly">("once");
@@ -75,26 +77,22 @@ export function DayEditSheet({
             </Button>
             {pick && (
               <div className="grid gap-1.5">
-                {WEEK_ORDER.map((w) => plan.days.find((d) => d.weekday === w))
-                  .filter((d) => d && d.type !== "rest")
-                  .map((d) => (
+                {dayChoices(plan, templates, date).map(({ day: d, label, key }) => (
                     <button
-                      key={d!.weekday}
+                      key={key}
                       onClick={() => {
-                        setDayOverride(date, { ...d!, items: [...d!.items] });
+                        setDayOverride(date, d);
                         setPick(false);
                         setVer(ver + 1);
                       }}
                       className="flex items-center justify-between rounded-xl bg-card2 px-3 py-2.5 text-left text-sm"
                     >
                       <span>
-                        <span className="text-mute">
-                          {WEEKDAY_LONG[d!.weekday]} ·{" "}
-                        </span>
-                        {d!.title}
+                        <span className="text-mute">{label} · </span>
+                        {d.title}
                       </span>
-                      <Chip tone={TYPE_META[d!.type].tone}>
-                        {TYPE_META[d!.type].label}
+                      <Chip tone={TYPE_META[d.type].tone}>
+                        {TYPE_META[d.type].label}
                       </Chip>
                     </button>
                   ))}

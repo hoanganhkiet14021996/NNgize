@@ -104,6 +104,14 @@ export interface Plan {
   notes?: string[]
 }
 
+/** Buổi tạ lưu trong kho: bài + set/rep/nghỉ (không lưu kg — app tự điền theo lần tập gần nhất). */
+export interface WorkoutTemplate {
+  id: string
+  title: string
+  items: PlanItem[]
+  note?: string
+}
+
 export interface SetLog {
   id: string
   /** kg (bài weight; với bodyweight = tạ đeo thêm) */

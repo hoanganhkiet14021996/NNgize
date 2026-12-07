@@ -347,7 +347,7 @@ function EntryView({
   const ex = s.ex(entry.exerciseId);
   const planItem = useMemo(
     () =>
-      [...s.plan.days, ...Object.values(s.plan.overrides ?? {})]
+      [...s.plan.days, ...Object.values(s.plan.overrides ?? {}), ...s.templates]
         .flatMap((d) => d.items)
         .find((it) => it.id === entry.planItemId),
     [s.plan, entry.planItemId],

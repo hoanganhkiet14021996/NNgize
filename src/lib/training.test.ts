@@ -3,7 +3,7 @@ import { findExercise } from '../data/exercises'
 import { samplePlan } from '../data/samplePlan'
 import type { Session } from '../types'
 import { mondayOf, parsePace } from './date'
-import { cycleWeek, deloadSets, e1rm, estimateMinutes, muscleLoad, exerciseHistory, isDeload, lastPerformance, planDayFor, dayActivities, matchActivities, records, sessionPRs, suggest, weekDays, weekSummary } from './training'
+import { pickableDays, cycleWeek, deloadSets, e1rm, estimateMinutes, muscleLoad, exerciseHistory, isDeload, lastPerformance, planDayFor, dayActivities, matchActivities, records, sessionPRs, suggest, weekDays, weekSummary } from './training'
 
 const bench = findExercise('bench_press')!
 const pushup = findExercise('push_up')!
@@ -179,4 +179,26 @@ test('nhóm động tác', async () => {
   expect(moveGroup(findExercise('lat_pulldown')!)).toBe('pull')
   expect(moveGroup(findExercise('back_squat')!)).toBe('legs')
   expect(moveGroup(findExercise('dead_bug')!)).toBe('core')
+})
+
+describe('pickableDays', async () => {
+  const { samplePlan } = await import('../data/samplePlan')
+  it('hôm nay 7/12 chọn được Push A từ lịch theo ngày, không kèm đá banh', () => {
+    const list = pickableDays(samplePlan('2026-11-30'), '2026-12-07', 'strength')
+    expect(list[0].day.title).toBe('Pull')
+    expect(list.some((x) => x.day.title === 'Push A' && x.label === '15/12')).toBe(true)
+    expect(list.every((x) => !x.day.extras && !x.day.run)).toBe(true)
+  })
+})
+
+describe('kho buổi tập', async () => {
+  const { defaultTemplates, dayChoices } = await import('../data/templates')
+  const { samplePlan } = await import('../data/samplePlan')
+  it('kho trước, không trùng tên với lịch', () => {
+    const list = dayChoices(samplePlan('2026-11-30'), defaultTemplates(), '2026-12-07')
+    expect(list[0].label).toBe('Kho')
+    const titles = list.map((x) => x.day.title)
+    expect(new Set(titles).size).toBe(titles.length)
+    expect(titles).toContain('Đá banh')
+  })
 })

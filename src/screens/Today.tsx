@@ -32,6 +32,7 @@ import {
   workingSets,
 } from "../lib/training";
 import { runKindLabel } from "../data/runKinds";
+import { dayChoices } from "../data/templates";
 import { useActiveSession, useStore } from "../store";
 import type { DayType, PlanDay, Session } from "../types";
 
@@ -88,6 +89,7 @@ export function Today({
   const [editDay, setEditDay] = useState<string>();
   const [editSession, setEditSession] = useState<string>();
   const setDayOverride = useStore((s) => s.setDayOverride);
+  const templates = useStore((s) => s.templates);
   const updateSession = useStore((s) => s.updateSession);
   const week = cycleWeek(plan, today);
   const deload = isDeload(plan, today);
@@ -271,17 +273,15 @@ export function Today({
       {pickOther && (
         <div className="rounded-3xl bg-card p-4">
           <div className="mb-3 text-[14px] text-sub">
-            Hôm nay tập buổi nào? Lịch tuần cũng đổi theo.
+            Hôm nay tập buổi nào? Chỉ đổi hôm nay, ngày khác giữ nguyên.
           </div>
           <div className="grid gap-2">
-            {plan.days
-              .filter((d) => d.type !== "rest")
-              .map((d) => (
+            {dayChoices(plan, templates, today).map(({ day: d, label, key }) => (
                 <button
-                  key={d.weekday}
+                  key={key}
                   onClick={() => {
                     setPickOther(false);
-                    setDayOverride(today, { ...d, items: [...d.items] });
+                    setDayOverride(today, d);
                   }}
                   className="flex items-center gap-3 rounded-2xl bg-card2 px-3.5 py-3 text-left active:scale-[0.98]"
                 >
@@ -289,9 +289,7 @@ export function Today({
                   <span className="min-w-0 flex-1 truncate text-base font-bold">
                     {d.title}
                   </span>
-                  <span className="text-sm text-sub">
-                    {WEEKDAY_LONG[d.weekday]}
-                  </span>
+                  <span className="text-sm text-sub">{label}</span>
                 </button>
               ))}
           </div>
@@ -339,26 +337,22 @@ export function Today({
               </button>
             ))}
           </div>
-          {plan.days.some((d) => d.type === "strength") && (
+          {dayChoices(plan, templates, today, "strength").length > 0 && (
             <div>
               <div className="mb-2 text-base font-bold">
-                Hoặc tập tạ theo buổi trong kế hoạch
+                Hoặc chọn buổi tạ từ Kho
               </div>
               <div className="grid gap-2">
-                {plan.days
-                  .filter((d) => d.type === "strength")
-                  .map((d) => (
+                {dayChoices(plan, templates, today, "strength").map(({ day: d, label, key }) => (
                     <button
-                      key={d.weekday}
+                      key={key}
                       onClick={() => (setAddOpen(false), start(d))}
                       className="flex items-center gap-3 rounded-2xl bg-card2 px-3.5 py-3 text-left"
                     >
                       <span className="min-w-0 flex-1 truncate text-base font-bold">
                         {d.title}
                       </span>
-                      <span className="text-sm text-sub">
-                        {WEEKDAY_LONG[d.weekday]}
-                      </span>
+                      <span className="text-sm text-sub">{label}</span>
                       <Play size={18} className="text-accent" />
                     </button>
                   ))}

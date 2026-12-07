@@ -12,9 +12,12 @@ import { Button, Label, NumInput, cx } from "./ui";
 export function DayForm({
   day,
   onPatch,
+  itemsOnly,
 }: {
   day: PlanDay;
   onPatch: (p: Partial<PlanDay>) => void;
+  /** Chỉ tên + bài (kho buổi tập): ẩn loại buổi, chạy, hoạt động thêm, việc cần tick, ghi chú */
+  itemsOnly?: boolean;
 }) {
   const ex = useStore((s) => s.ex);
   const [picker, setPicker] = useState(false);
@@ -32,6 +35,7 @@ export function DayForm({
 
   return (
     <div className="space-y-4">
+      {!itemsOnly && (
       <div className="grid grid-cols-4 gap-1.5">
         {(Object.keys(TYPE_META) as DayType[]).map((t) => (
           <button
@@ -54,6 +58,7 @@ export function DayForm({
           </button>
         ))}
       </div>
+      )}
       <div>
         <Label>Tên buổi</Label>
         <input
@@ -167,7 +172,7 @@ export function DayForm({
                     <Trash2 size={15} />
                   </button>
                 </div>
-                <div className="mt-1.5 grid grid-cols-[1fr_1fr_1fr_1.3fr] gap-1.5">
+                <div className="mt-1.5 grid grid-cols-[1fr_1fr_1fr_1fr_1.2fr] gap-1.5">
                   <Num
                     label="Set"
                     value={it.sets}
@@ -184,6 +189,13 @@ export function DayForm({
                     label="đến"
                     value={it.repMax}
                     onChange={(v) => setItem(it.id, { repMax: Math.round(v ?? 0) })}
+                  />
+                  <Num
+                    label="Nghỉ (giây)"
+                    value={it.rest ?? ex(it.exerciseId)?.rest ?? 90}
+                    onChange={(v) =>
+                      setItem(it.id, { rest: v ? Math.round(v) : undefined })
+                    }
                   />
                   <label className="block">
                     <span className="mb-1 block text-[11px] text-mute">Nhóm</span>
@@ -214,6 +226,8 @@ export function DayForm({
         </div>
       )}
 
+      {!itemsOnly && (
+        <>
       <div>
         <Label>Hoạt động thêm trong ngày (vd. sáng tạ, tối đá banh)</Label>
         <div className="space-y-2">
@@ -322,6 +336,8 @@ export function DayForm({
           className="w-full rounded-xl border border-line bg-bg p-3 text-sm outline-none focus:border-accent"
         />
       </div>
+        </>
+      )}
 
       <ExercisePicker
         open={picker}

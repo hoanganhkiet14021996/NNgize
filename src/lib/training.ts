@@ -313,7 +313,7 @@ export function muscleLoad(list: { exerciseId: string; sets: number }[], find: (
 export function estimateMinutes(plan: Plan, day: PlanDay, date: string, find: (id: string) => Exercise | undefined): number | undefined {
   if (day.type === 'run' || day.type === 'sport') return day.run?.minutes
   if (!day.items.length) return undefined
-  const sec = day.items.reduce((a, it) => a + targetSets(plan, it, date) * (40 + (find(it.exerciseId)?.rest ?? 90)), 0)
+  const sec = day.items.reduce((a, it) => a + targetSets(plan, it, date) * (40 + (it.rest ?? find(it.exerciseId)?.rest ?? 90)), 0)
   return Math.round(sec / 60 / 5) * 5
 }
 
