@@ -14,8 +14,8 @@
   --accent: #d9b66e;
   --on-accent: #231a08;
   --accent-soft: rgba(217, 182, 110, 0.15);
-  --run: #6cb8f2;
-  --run-soft: rgba(108, 184, 242, 0.15);
+  --run: #5fb3d9;
+  --run-soft: rgba(95, 179, 217, 0.15);
   --sport: #d4ac76;
   --sport-soft: rgba(212, 172, 118, 0.14);
   --bad: #e0997a;
@@ -23,10 +23,10 @@
   --good: #d9b66e;
   /* Nền nhạt của ô đã tập (tạ / chạy) */
   --lift-2: #3a3a42;
-  --run-2: #263b4f;
+  --run-2: #1c3644;
   /* Khối màu đặc (chữ trắng) */
   --lift-b: #42424b;
-  --run-b: #2f77b4;
+  --run-b: #14506f;
   /* Khối kỷ lục */
   --hero: #111114;
   --pr: #ffd75e;
@@ -49,17 +49,17 @@
   --accent: #a07a2c;
   --on-accent: #ffffff;
   --accent-soft: rgba(160, 122, 44, 0.1);
-  --run: #2b74c0;
-  --run-soft: rgba(43, 116, 192, 0.1);
+  --run: #1b6a92;
+  --run-soft: rgba(27, 106, 146, 0.1);
   --sport: #8a5a2b;
   --sport-soft: rgba(138, 90, 43, 0.1);
   --bad: #a0522d;
   --bad-soft: #f3e2d8;
   --good: #a07a2c;
   --lift-2: #e6e6ea;
-  --run-2: #dbeaf8;
+  --run-2: #d9ebf3;
   --lift-b: #3b3b43;
-  --run-b: #2b74c0;
+  --run-b: #14506f;
   --hero: #1c1a16;
   --pr: #c98a0b;
   --pr-soft: #f6e7c4;
