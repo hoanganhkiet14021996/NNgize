@@ -1,4 +1,4 @@
-import { Plus, Trophy } from "lucide-react";
+import { Pause, Plus, Trophy } from "lucide-react";
 import { AppLogo } from "../components/icons";
 import { useMemo, useState, type ReactNode } from "react";
 import {
@@ -19,6 +19,7 @@ import {
   Empty,
   Label,
   NumInput,
+  Segmented,
   Sheet,
   cx,
 } from "../components/ui";
@@ -52,50 +53,44 @@ import {
 import { useStore } from "../store";
 import type { BodyLog, Exercise } from "../types";
 
-type Tab = "ta" | "chay" | "body";
+type Tab = "all" | "ta" | "chay" | "body";
 
 /**
  * Tab Tiến bộ: kỷ lục gần nhất → độ đều đặn (cột theo tuần) → Tạ / Chạy / Cơ thể.
  * Danh sách bài tạ tính từ trước tới giờ; bấm bài → biểu đồ kg / rep theo buổi hoặc tuần.
  */
 export function Progress() {
-  const [tab, setTab] = useState<Tab>("ta");
+  const [tab, setTab] = useState<Tab>("all");
   const [sel, setSel] = useState<string>();
+  const hasData = useStore((s) => s.sessions.some((x) => x.status !== "active"));
 
   return (
     <div className="space-y-5">
-      <header className="flex items-center gap-2.5 text-[27px] leading-tight font-extrabold tracking-tight">
+      <header className="flex items-center gap-2.5 text-title1 leading-none font-bold tracking-[-0.028em]">
         <AppLogo size={30} />
         Tiến bộ
       </header>
 
-      <PrCard />
+      <Segmented
+        value={tab}
+        onChange={setTab}
+        options={[
+          ["all", "Tổng"],
+          ["ta", "Tạ"],
+          ["chay", "Chạy"],
+          ["body", "Cơ thể"],
+        ]}
+      />
 
-      <WeeklyBars />
-
-      <div className="flex gap-6 border-b-[1.5px] border-line px-0.5 pt-1">
-        {(
-          [
-            ["ta", "Tạ"],
-            ["chay", "Chạy"],
-            ["body", "Cơ thể"],
-          ] as const
-        ).map(([k, l]) => (
-          <button
-            key={k}
-            onClick={() => setTab(k)}
-            className={cx(
-              "pb-2.5 text-[16px] font-extrabold",
-              tab === k
-                ? "text-ink shadow-[inset_0_-3px_0_var(--accent)]"
-                : "text-mute",
-            )}
-          >
-            {l}
-          </button>
+      {tab === "all" &&
+        (hasData ? (
+          <>
+            <PrCard />
+            <WeeklyBars />
+          </>
+        ) : (
+          <Empty>Chưa có buổi nào. Tập buổi đầu tiên ở tab Hôm nay, biểu đồ sẽ hiện ở đây.</Empty>
         ))}
-      </div>
-
       {tab === "ta" && <WeightsTab onOpen={setSel} />}
       {tab === "chay" && <RunTab />}
       {tab === "body" && <BodyTab />}
@@ -107,31 +102,12 @@ export function Progress() {
 
 // ── Phần chung ──────────────────────────────────────────────────
 
-function Seg<T extends string>({
-  value,
-  onChange,
-  options,
-}: {
+function Seg<T extends string>(p: {
   value: T;
   onChange: (v: T) => void;
   options: [T, string][];
 }) {
-  return (
-    <div className="flex gap-0.5 rounded-full bg-line p-1">
-      {options.map(([k, l]) => (
-        <button
-          key={k}
-          onClick={() => onChange(k)}
-          className={cx(
-            "flex-1 rounded-full py-2 text-[14px] font-bold",
-            value === k ? "bg-card text-accent shadow-sm" : "text-sub",
-          )}
-        >
-          {l}
-        </button>
-      ))}
-    </div>
-  );
+  return <Segmented {...p} />;
 }
 
 /** Ô số trong thẻ: số to, nhãn viết thường bên dưới. */
@@ -155,25 +131,25 @@ function Kpi({
   className?: string;
 }) {
   return (
-    <div className={cx("min-w-0 rounded-3xl bg-card py-3.5 text-center", small ? "px-1.5" : "px-3", className)}>
+    <div className={cx("min-w-0 rounded-2xl bg-card py-3.5 text-center", small ? "px-1.5" : "px-3", className)}>
       <div className="truncate leading-none">
         <span
-          className={cx("num", small ? "text-[19px]" : "text-[25px]")}
+          className={cx("num", small ? "text-head" : "text-title2")}
           style={{ color }}
         >
           {value}
         </span>
         {unit && (
-          <span className="ml-0.5 text-sm font-bold text-mute">{unit}</span>
+          <span className="ml-0.5 text-foot font-bold text-mute">{unit}</span>
         )}
       </div>
-      <div className="mt-1.5 truncate text-[14px] font-semibold text-sub">
+      <div className="mt-1.5 truncate text-callout font-semibold text-sub">
         {label}
       </div>
       {note && (
         <div
           className={cx(
-            "mt-0.5 truncate text-sm font-semibold",
+            "mt-0.5 truncate text-foot font-semibold",
             tone === "accent"
               ? "text-accent"
               : tone === "bad"
@@ -191,19 +167,19 @@ function Kpi({
 function StatusChip({ status, flat }: { status: string; flat: number }) {
   if (status === "pr")
     return (
-      <span className="rounded-full bg-pr-soft px-2.5 py-1 text-sm font-bold whitespace-nowrap text-pr">
-        🏆 kỷ lục
+      <span className="rounded-full bg-pr-soft px-2.5 py-1 text-foot font-bold whitespace-nowrap text-pr">
+        <Trophy size={13} className="-mt-0.5 inline" /> kỷ lục
       </span>
     );
   if (status === "stalled")
     return (
-      <span className="rounded-full bg-bad-soft px-2.5 py-1 text-sm font-bold whitespace-nowrap text-bad">
-        ⏸ đứng yên {flat} buổi
+      <span className="rounded-full bg-bad-soft px-2.5 py-1 text-foot font-bold whitespace-nowrap text-bad">
+        <Pause size={13} className="-mt-0.5 inline" /> đứng yên {flat} buổi
       </span>
     );
   if (status === "new")
     return (
-      <span className="rounded-full bg-card2 px-2.5 py-1 text-sm font-bold whitespace-nowrap text-sub">
+      <span className="rounded-full bg-card2 px-2.5 py-1 text-foot font-bold whitespace-nowrap text-sub">
         mới
       </span>
     );
@@ -235,30 +211,30 @@ function PrCard() {
   const fresh = diffDays(s.date, today) <= 7;
   return (
     <div
-      className="rounded-[32px] px-5 pt-5 pb-6 text-white"
+      className="rounded-2xl px-5 pt-5 pb-6 text-white"
       style={{ background: "var(--hero)" }}
     >
-      <div className="flex items-center gap-2 text-base font-bold text-pr">
+      <div className="flex items-center gap-2 text-body font-bold text-pr">
         <Trophy size={18} /> {fresh ? "Kỷ lục mới" : "Kỷ lục gần nhất"},{" "}
         {WEEKDAY_LONG[weekdayOf(s.date)].toLowerCase()} {formatShort(s.date)}
       </div>
-      <div className="mt-3 truncate text-xl font-bold opacity-90">
+      <div className="mt-3 truncate text-title3 font-bold opacity-90">
         {ex(top.exerciseId)?.name}
       </div>
       <div className="mt-1 leading-none whitespace-nowrap">
-        <span className="num text-[50px]">{kg(top.weight)}</span>
-        <span className="num ml-1.5 text-[20px] opacity-80">kg × {top.reps}</span>
+        <span className="num text-huge">{kg(top.weight)}</span>
+        <span className="num ml-1.5 text-title3 opacity-80">kg × {top.reps}</span>
       </div>
       {top.kind === "weight" && top.prevWeight > 0 && (
         <span
-          className="mt-4 inline-block rounded-full px-3.5 py-1.5 text-base font-bold"
+          className="mt-4 inline-block rounded-full px-3.5 py-1.5 text-body font-bold"
           style={{ background: "var(--pr)", color: "var(--hero)" }}
         >
           +{kg(top.weight - top.prevWeight)} kg so với lần trước
         </span>
       )}
       {r.length > 1 && (
-        <div className="mt-3 text-[14px] opacity-75">
+        <div className="mt-3 text-callout opacity-75">
           Cùng buổi:{" "}
           {r
             .slice(1)
@@ -296,7 +272,7 @@ function WeeklyBars() {
   );
   const now = (i: number) => data[i].start === mon;
   return (
-    <div className="space-y-5 rounded-3xl bg-card p-4">
+    <div className="space-y-5 rounded-2xl bg-card p-4">
       <ColChart
         title="Buổi tạ mỗi tuần"
         note="Vạch đứt = số buổi theo kế hoạch"
@@ -340,8 +316,8 @@ function ColChart({
   const pad = WEEKS - values.length;
   return (
     <div>
-      <div className="text-xl font-extrabold">{title}</div>
-      {note && <div className="text-[14px] text-sub">{note}</div>}
+      <div className="text-title3 font-bold">{title}</div>
+      {note && <div className="text-callout text-sub">{note}</div>}
       <div className="mt-2 flex gap-1.5">
         {Array.from({ length: pad }, (_, i) => (
           <div key={"p" + i} className="flex-1" />
@@ -353,7 +329,7 @@ function ColChart({
                 className="absolute inset-x-0 text-center"
                 style={{ bottom: h(v) + 3 }}
               >
-                <span className={cx("num text-[14px]", !v && "text-mute")}>
+                <span className={cx("num text-callout", !v && "text-mute")}>
                   {fmtNum(v, 1)}
                 </span>
               </div>
@@ -373,8 +349,8 @@ function ColChart({
             </div>
             <span
               className={cx(
-                "mt-1.5 text-[12px] whitespace-nowrap",
-                now(i) ? "font-extrabold text-accent" : "font-semibold text-mute",
+                "mt-1.5 text-foot whitespace-nowrap",
+                now(i) ? "font-bold text-accent" : "font-semibold text-mute",
               )}
             >
               {labels[i] || " "}
@@ -439,16 +415,16 @@ function WeightsTab({ onOpen }: { onOpen: (id: string) => void }) {
   const scale = Math.max(24, ...sets);
   return (
     <div className="space-y-3">
-      <p className="px-0.5 text-[14px] text-sub">
+      <p className="px-0.5 text-callout text-sub">
         Tính từ trước tới giờ. Bấm vào bài để xem chi tiết.
       </p>
       {groups.map((g) => (
         <div key={g.key}>
           <div className="mb-2 flex items-baseline gap-2.5 px-0.5">
-            <span className="text-[18px] font-extrabold">{g.title}</span>
-            <span className="text-[14px] text-sub">{g.hint}</span>
+            <span className="text-head font-bold">{g.title}</span>
+            <span className="text-callout text-sub">{g.hint}</span>
           </div>
-          <div className="divide-y divide-line overflow-hidden rounded-3xl bg-card">
+          <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">
             {g.ids.map((id) => (
               <ExRow key={id} id={id} onOpen={() => onOpen(id)} />
             ))}
@@ -456,9 +432,9 @@ function WeightsTab({ onOpen }: { onOpen: (id: string) => void }) {
         </div>
       ))}
 
-      <div className="rounded-3xl bg-card p-4">
-        <div className="text-xl font-extrabold">Số set mỗi nhóm cơ tuần này</div>
-        <div className="mt-1 flex items-center gap-2 text-[14px] text-sub">
+      <div className="rounded-2xl bg-card p-4">
+        <div className="text-title3 font-bold">Số set mỗi nhóm cơ tuần này</div>
+        <div className="mt-1 flex items-center gap-2 text-callout text-sub">
           <span
             className="inline-block h-3 w-6 rounded-[4px]"
             style={{ background: "var(--lift-2)" }}
@@ -468,7 +444,7 @@ function WeightsTab({ onOpen }: { onOpen: (id: string) => void }) {
         {MUSCLE_GROUPS.map((g, i) => (
           <div
             key={g.label}
-            className="mt-3 grid grid-cols-[84px_1fr_34px] items-center gap-2.5 text-[14px]"
+            className="mt-3 grid grid-cols-[84px_1fr_34px] items-center gap-2.5 text-callout"
           >
             <span className="text-sub">{g.label}</span>
             <div className="relative h-3.5 rounded-full bg-line">
@@ -491,12 +467,12 @@ function WeightsTab({ onOpen }: { onOpen: (id: string) => void }) {
                 }}
               />
             </div>
-            <span className="num text-right text-lg">
+            <span className="num text-right text-head">
               {fmtNum(sets[i])}
             </span>
           </div>
         ))}
-        <p className="mt-3 text-sm text-sub">
+        <p className="mt-3 text-foot text-sub">
           Cơ chính tính 1 set, cơ phụ tính ½ set.
         </p>
       </div>
@@ -538,11 +514,11 @@ function ExRow({ id, onOpen }: { id: string; onOpen: () => void }) {
       className="grid w-full grid-cols-[1fr_76px] items-center gap-3 px-4 py-3.5 text-left active:bg-card2"
     >
       <div className="min-w-0">
-        <div className="truncate text-[15px] font-bold">{e?.name ?? id}</div>
+        <div className="truncate text-body font-bold">{e?.name ?? id}</div>
         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <span className="leading-none whitespace-nowrap">
-            <span className="num text-[24px]">{best.v}</span>
-            <span className="num ml-1.5 text-lg text-sub">{best.u}</span>
+            <span className="num text-title2">{best.v}</span>
+            <span className="num ml-1.5 text-head text-sub">{best.u}</span>
           </span>
           <StatusChip status={trend.status} flat={trend.flat} />
         </div>
@@ -556,7 +532,7 @@ function ExRow({ id, onOpen }: { id: string; onOpen: () => void }) {
         />
         <div
           className={cx(
-            "mt-1 text-base font-bold",
+            "mt-1 text-body font-bold",
             delta > 0 ? "text-accent" : bad ? "text-bad" : "text-mute",
           )}
         >
@@ -609,26 +585,26 @@ function RunTab() {
   const step = Math.ceil(data.length / 8);
   return (
     <div className="space-y-3">
-      <div className="rounded-3xl bg-card p-4">
+      <div className="rounded-2xl bg-card p-4">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="text-lg font-bold">Tuần này</div>
+            <div className="text-head font-bold">Tuần này</div>
             <div className="leading-none">
-              <span className="num text-[30px]">
+              <span className="num text-big">
                 {fmtNum(cur.minutes, 0)}
               </span>
-              <span className="num ml-1 text-lg text-mute">phút</span>
+              <span className="num ml-1 text-head text-mute">phút</span>
               {cur.km > 0 && (
                 <>
-                  <span className="num ml-3 text-[22px]">
+                  <span className="num ml-3 text-title2">
                     {fmtNum(cur.km)}
                   </span>
-                  <span className="num ml-1 text-lg text-mute">km</span>
+                  <span className="num ml-1 text-head text-mute">km</span>
                 </>
               )}
             </div>
           </div>
-          <span className="rounded-full bg-run-soft px-3 py-1 text-[14px] font-bold text-run">
+          <span className="rounded-full bg-run-soft px-3 py-1 text-callout font-bold text-run">
             {cur.count} buổi
           </span>
         </div>
@@ -702,21 +678,21 @@ function BodyTab() {
           ? "accent"
           : "bad";
     return (
-      <div className="rounded-3xl bg-card p-4">
-        <div className="text-[14px] font-semibold text-sub">{label}</div>
+      <div className="rounded-2xl bg-card p-4">
+        <div className="text-callout font-semibold text-sub">{label}</div>
         <div className="mt-0.5 leading-none">
-          <span className="num text-[24px]">
+          <span className="num text-title2">
             {v === undefined ? "–" : fmtNum(v)}
           </span>
           {v !== undefined && (
-            <span className="ml-1 text-base font-semibold text-sub">
+            <span className="ml-1 text-body font-semibold text-sub">
               {unit}
             </span>
           )}
         </div>
         <div
           className={cx(
-            "mt-1.5 text-sm font-semibold",
+            "mt-1.5 text-foot font-semibold",
             tone === "accent"
               ? "text-accent"
               : tone === "bad"
@@ -750,7 +726,7 @@ function BodyTab() {
         </Empty>
       ) : (
         <>
-          <div className="px-0.5 text-[14px] text-sub">
+          <div className="px-0.5 text-callout text-sub">
             Lần đo gần nhất {formatShort(last.date)}
             {prev && `, so với ${formatShort(prev.date)}`}
           </div>
@@ -761,7 +737,7 @@ function BodyTab() {
             {tile("BMI", "bmi", "", 0)}
           </div>
           {last.weight && last.fatPct !== undefined && (
-            <div className="px-0.5 text-[14px] text-sub">
+            <div className="px-0.5 text-callout text-sub">
               Khối mỡ ≈{" "}
               <b className="tnum">
                 {fmtNum((last.weight * last.fatPct) / 100)} kg
@@ -785,7 +761,7 @@ function BodyTab() {
             <button
               key={b.id}
               onClick={() => setEdit(b)}
-              className="flex w-full justify-between gap-3 border-b border-line py-2.5 text-left text-sm last:border-0"
+              className="flex w-full justify-between gap-3 border-b border-line py-2.5 text-left text-foot last:border-0"
             >
               <span className="text-sub">{formatShort(b.date)}</span>
               <span className="tnum">
@@ -828,7 +804,7 @@ function BodySheet({ log, onClose }: { log?: BodyLog; onClose: () => void }) {
     set: (v?: number) => void,
   ) => (
     <label className="block">
-      <span className="text-sm font-semibold text-sub">
+      <span className="text-foot font-semibold text-sub">
         {label} <span className="text-mute/70">({unit})</span>
       </span>
       <NumInput value={value} onChange={set} className="mt-1" />
@@ -845,12 +821,12 @@ function BodySheet({ log, onClose }: { log?: BodyLog; onClose: () => void }) {
     >
       <div className="space-y-3">
         <label className="block">
-          <span className="text-sm font-semibold text-sub">Ngày đo</span>
+          <span className="text-foot font-semibold text-sub">Ngày đo</span>
           <input
             type="date"
             value={f.date}
             onChange={(e) => e.target.value && setF({ ...f, date: e.target.value })}
-            className="mt-1 h-11 w-full rounded-xl border border-line bg-bg px-3 outline-none focus:border-accent"
+            className="mt-1 h-11 w-full rounded-xl bg-bg px-3 outline-none focus:ring-2 focus:ring-accent"
           />
         </label>
         <div className="grid grid-cols-2 gap-2">
@@ -863,7 +839,7 @@ function BodySheet({ log, onClose }: { log?: BodyLog; onClose: () => void }) {
           )}
           {field("Chiều cao", "cm", h, setH)}
         </div>
-        <p className="text-sm text-sub">
+        <p className="text-foot text-sub">
           Trên phiếu InBody: <b>Weight</b>, <b>SMM</b> (Skeletal Muscle Mass),{" "}
           <b>PBF</b> (Percent Body Fat). Chiều cao nhập 1 lần, dùng để tính
           BMI.
@@ -973,25 +949,25 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
     <Sheet open onClose={onClose} title={e?.name}>
       <div className="space-y-3">
         {sug && sug.progress !== "new" && (
-          <div className="flex items-start gap-3 rounded-3xl bg-accent-soft p-4">
-            <span className="text-3xl">🎯</span>
+          <div className="flex items-start gap-3 rounded-2xl bg-accent-soft p-4">
+            <span className="text-title1">🎯</span>
             <div className="min-w-0">
-              <div className="text-[14px] font-semibold text-sub">Gợi ý buổi tới</div>
+              <div className="text-callout font-semibold text-sub">Gợi ý buổi tới</div>
               <div className="leading-tight">
-                <span className="num text-[24px]">
+                <span className="num text-title2">
                   {sug.weight ? `${kg(sug.weight)} kg × ` : ""}
                   {sug.reps}
                   {mode === "time" ? " giây" : " rep"}
                 </span>
                 {sug.progress === "up" && (
-                  <span className="ml-2 text-base font-bold text-accent">
+                  <span className="ml-2 text-body font-bold text-accent">
                     ▲ tăng
                   </span>
                 )}
               </div>
-              <div className="mt-1 text-[14px] text-sub">{sug.reason}</div>
+              <div className="mt-1 text-callout text-sub">{sug.reason}</div>
               {nextUp && (
-                <div className="mt-2 text-[14px] font-semibold text-accent">
+                <div className="mt-2 text-callout font-semibold text-accent">
                   📈 Lần tăng tạ tới: {kg(nextUp.weight)} kg (+{kg(nextUp.inc)}) khi
                   đủ {nextUp.reps} rep × {nextUp.sets} set ở {kg(nextUp.at)} kg
                 </div>
@@ -1003,21 +979,21 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
         <Card>
           {from && to && (
             <div className="mb-3">
-              <div className="text-[14px] font-semibold text-sub">
+              <div className="text-callout font-semibold text-sub">
                 {by === "session" ? "Buổi đầu" : "Tuần đầu"} ({from.d}) → gần nhất
                 ({to.d})
               </div>
               <div className="mt-1 flex flex-wrap items-baseline gap-x-2 leading-none">
-                <span className="num text-[22px] text-sub">{fmtNum(from.v, 2)}</span>
-                <span className="text-lg text-mute">→</span>
-                <span className="num text-[34px]">{fmtNum(to.v, 2)}</span>
-                <span className="num text-lg text-sub">{unitTxt}</span>
+                <span className="num text-title2 text-sub">{fmtNum(from.v, 2)}</span>
+                <span className="text-head text-mute">→</span>
+                <span className="num text-big">{fmtNum(to.v, 2)}</span>
+                <span className="num text-head text-sub">{unitTxt}</span>
                 {data.length > 1 && (
                   <span
                     className={cx(
-                      "ml-1 self-center rounded-full px-2.5 py-1 text-[15px] font-bold",
+                      "ml-1 self-center rounded-full px-2.5 py-1 text-body font-bold",
                       delta > 0
-                        ? "bg-accent text-on-accent"
+                        ? "bg-accent-soft text-accent"
                         : delta < 0
                           ? "bg-bad-soft text-bad"
                           : "bg-card2 text-sub",
@@ -1133,7 +1109,7 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
             </ResponsiveContainer>
           </div>
           {by === "session" && metric === "kg" && prDates.size > 0 && (
-            <div className="mt-1 text-sm text-sub">
+            <div className="mt-1 text-foot text-sub">
               <span className="text-pr">●</span> buổi lập kỷ lục
             </div>
           )}
@@ -1183,10 +1159,10 @@ function ExerciseDetail({ id, onClose }: { id: string; onClose: () => void }) {
               .map((h) => (
                 <div
                   key={h.date + h.volume}
-                  className="flex items-center justify-between gap-3 py-2 text-sm"
+                  className="flex items-center justify-between gap-3 py-2 text-foot"
                 >
                   <span className="text-sub">{formatShort(h.date)}</span>
-                  <span className="num text-right text-[15px] font-semibold">
+                  <span className="num text-right text-body font-semibold">
                     {h.sets
                       .map((x) =>
                         isWeight ? `${kg(x.weight ?? 0)}×${x.reps}` : x.reps,

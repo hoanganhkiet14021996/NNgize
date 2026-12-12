@@ -4,7 +4,7 @@ import { DayEditSheet } from "../components/DayEditSheet";
 import { DayLogSheet } from "../components/DayLogSheet";
 import { QuickStrengthSheet } from "../components/QuickLog";
 import { SessionEditSheet } from "../components/SessionEditSheet";
-import { Button, Chip, Sheet, cx } from "../components/ui";
+import { Button, Chip, Segmented, Sheet, cx } from "../components/ui";
 import {
   addDays,
   formatDay,
@@ -30,7 +30,7 @@ import {
 import { useStore } from "../store";
 import type { DayType, Session } from "../types";
 import { PlanScreen } from "./PlanScreen";
-import { TYPE_EMOJI } from "../components/icons";
+import { TYPE_ICON, TYPE_INK, TypeBadge } from "../components/icons";
 import { DoneCard, groupBy, TYPE_META } from "./Today";
 import { fmtNum } from "../lib/format";
 import { runKindLabel } from "../data/runKinds";
@@ -71,25 +71,15 @@ export function Calendar({
   const [open, setOpen] = useState<string>();
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 rounded-full bg-line p-1 text-[14px] font-bold">
-        {(
-          [
-            ["done", "Đã tập"],
-            ["plan", "Kế hoạch"],
-          ] as const
-        ).map(([v, t]) => (
-          <button
-            key={v}
-            onClick={() => setView(v)}
-            className={cx(
-              "h-10 rounded-full",
-              view === v ? "bg-card text-accent shadow-sm" : "text-sub",
-            )}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
+      <h1 className="text-title1 leading-none font-bold tracking-[-0.028em]">Lịch</h1>
+      <Segmented
+        value={view}
+        onChange={setView}
+        options={[
+          ["done", "Đã tập"],
+          ["plan", "Kế hoạch"],
+        ]}
+      />
       {view === "done" ? (
         <>
           <Month onOpen={setOpen} />
@@ -142,16 +132,16 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-3xl bg-card p-4">
+      <div className="rounded-2xl bg-card p-4">
         <div className="mb-3 flex items-center justify-between px-1.5">
           <div>
-            <div className="text-2xl font-extrabold tracking-tight">
+            <div className="text-title3 font-semibold">
               {MONTHS[f.getMonth()]}
               {f.getFullYear() !== fromKey(today).getFullYear() &&
                 ` ${f.getFullYear()}`}
             </div>
             {hasCycle(plan) && (
-              <div className="text-sm text-mute">
+              <div className="text-foot text-mute">
                 Tuần {cycleWeek(plan, today)}/{plan.cycleWeeks} chu kỳ
                 {isDeload(plan, today) ? ", deload" : ""}
               </div>
@@ -174,7 +164,7 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
             </button>
           </div>
         </div>
-        <div className="grid grid-cols-7 gap-1 pb-1 text-center text-[13px] font-semibold text-mute">
+        <div className="grid grid-cols-7 gap-1 pb-1 text-center text-foot font-semibold text-mute">
           {["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((d) => (
             <div key={d}>{d}</div>
           ))}
@@ -195,14 +185,14 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
             const emoji = acts.length
               ? acts
               : [{ type: "rest" as DayType, title: "Nghỉ", done: false }];
-            const esize = emoji.length > 1 ? 10 : 12;
+            const esize = emoji.length > 1 ? 14 : 18;
             const tint = done && type !== "rest" ? type : undefined;
             return (
               <button
                 key={d}
                 onClick={() => setOpen(d)}
                 className={cx(
-                  "relative flex aspect-square flex-col items-center justify-center gap-[3px] rounded-[14px] tnum transition active:scale-95",
+                  "relative flex aspect-square flex-col items-center justify-center gap-1 rounded-xl tnum transition active:scale-95",
                   out && "opacity-30",
                   d === today && "ring-2 ring-accent ring-inset",
                 )}
@@ -214,29 +204,26 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
               >
                 <span
                   className={cx(
-                    "text-[14px] leading-none",
-                    tint ? "font-extrabold" : "font-semibold",
+                    "text-callout leading-none",
+                    tint ? "font-bold" : "font-semibold",
                     !tint && (d < today ? "text-mute" : "text-sub"),
                   )}
                   style={tint ? { color: FILL[tint] } : undefined}
                 >
                   {Number(d.slice(8))}
                 </span>
-                <span className="flex h-3 items-center gap-px leading-none">
+                <span className="flex h-[18px] items-center gap-0.5 leading-none">
                   {emoji.map((a, i) => {
-                    const Icon = TYPE_META[a.type].Icon;
+                    const Icon = TYPE_ICON[a.type];
                     return (
                       <Icon
                         key={i}
                         size={esize}
-                        style={
-                          a.done
-                            ? undefined
-                            : {
-                                filter: "grayscale(1)",
-                                opacity: a.type === "rest" ? 0.3 : 0.45,
-                              }
-                        }
+                        strokeWidth={a.done ? 2.2 : 1.8}
+                        style={{
+                          color: a.done ? TYPE_INK[a.type] : "var(--mute)",
+                          opacity: a.done ? 1 : a.type === "rest" ? 0.35 : 0.6,
+                        }}
                       />
                     );
                   })}
@@ -252,28 +239,18 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
 
       <div>
         <div className="flex items-center justify-between gap-3 px-1">
-          <div className="flex rounded-full bg-line p-1 text-[14px] font-bold">
-            {(
-              [
-                ["week", "Tuần này"],
-                ["month", MONTHS[f.getMonth()]],
-              ] as const
-            ).map(([v, t]) => (
-              <button
-                key={v}
-                onClick={() => setSpan(v)}
-                className={cx(
-                  "h-9 rounded-full px-4 whitespace-nowrap",
-                  span === v ? "bg-card text-accent shadow-sm" : "text-sub",
-                )}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-          <div className="num text-2xl whitespace-nowrap">
+          <Segmented
+            className="w-52"
+            value={span}
+            onChange={setSpan}
+            options={[
+              ["week", "Tuần này"],
+              ["month", MONTHS[f.getMonth()]],
+            ]}
+          />
+          <div className="num text-title2 whitespace-nowrap">
             {doneN}
-            <span className="text-lg text-mute">/{segs.length} buổi</span>
+            <span className="text-head text-mute">/{segs.length} buổi</span>
           </div>
         </div>
         {segs.length > 0 &&
@@ -309,13 +286,13 @@ function Month({ onOpen }: { onOpen: (date: string) => void }) {
           ))}
         <div className="mt-3.5 grid grid-cols-2 gap-2.5">
           <Block
-            emoji={TYPE_EMOJI.strength}
+            type="strength"
             bg="var(--lift-b)"
             v={String(sum.strengthDays)}
             k="buổi tạ"
           />
           <Block
-            emoji={TYPE_EMOJI.run}
+            type="run"
             bg="var(--run-b)"
             v={sum.runKm ? fmtNum(sum.runKm) : String(sum.runMinutes)}
             unit={sum.runKm || !sum.runMinutes ? "km" : "phút"}
@@ -350,12 +327,12 @@ function WeekTimeline({ onOpen }: { onOpen: (date: string) => void }) {
           <ChevronLeft size={16} />
         </button>
         <div className="flex-1">
-          <div className="text-xl font-extrabold">
+          <div className="text-title3 font-bold">
             {isThis
               ? "Tuần này"
               : `${formatShort(monday)} – ${formatShort(addDays(monday, 6))}`}
           </div>
-          <div className="text-xs text-mute">
+          <div className="text-foot text-mute">
             {hasCycle(plan) &&
               `Tuần ${cycleWeek(plan, monday)}/${plan.cycleWeeks} chu kỳ${isDeload(plan, monday) ? " · Deload" : ""}`}
             {!isThis && (
@@ -368,7 +345,7 @@ function WeekTimeline({ onOpen }: { onOpen: (date: string) => void }) {
             )}
           </div>
         </div>
-        <div className="text-sm font-semibold text-sub tnum">
+        <div className="text-foot font-semibold text-sub tnum">
           {done}/{planned} buổi
         </div>
         <button
@@ -455,10 +432,10 @@ function WeekTimeline({ onOpen }: { onOpen: (date: string) => void }) {
                 )}
               >
                 <div className="min-w-0">
-                  <div className="text-[11px] text-mute">
+                  <div className="text-foot text-mute">
                     {WEEKDAY_SHORT[weekdayOf(d.date)]} · {formatShort(d.date)}
                   </div>
-                  <div className="truncate text-sm font-semibold">
+                  <div className="truncate text-foot font-semibold">
                     {s?.title ?? d.plan?.title ?? "Nghỉ"}
                   </div>
                   {matchActivities(d.plan, d.sessions)
@@ -469,7 +446,7 @@ function WeekTimeline({ onOpen }: { onOpen: (date: string) => void }) {
                         <div
                           key={i}
                           className={cx(
-                            "flex items-center gap-1 truncate text-xs",
+                            "flex items-center gap-1 truncate text-foot",
                             a.done ? "font-semibold text-ink" : "text-sub",
                           )}
                         >
@@ -479,13 +456,13 @@ function WeekTimeline({ onOpen }: { onOpen: (date: string) => void }) {
                       );
                     })}
                   {!s && isOverridden(plan, d.date) && (
-                    <div className="text-[10px] text-accent">đã đổi riêng</div>
+                    <div className="text-foot text-accent">đã đổi riêng</div>
                   )}
                 </div>
                 {info && (
                   <div
                     className={cx(
-                      "shrink-0 text-xs tnum",
+                      "shrink-0 text-foot tnum",
                       info === "Bắt đầu →"
                         ? "font-bold text-accent"
                         : d.state === "missed" || d.state === "skipped"
@@ -533,31 +510,21 @@ function SessionLog({ openWorkout }: { openWorkout: (id: string) => void }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-[22px] font-extrabold tracking-tight">Nhật ký</div>
-        <div className="flex gap-1.5 text-[14px] font-bold">
-          {(
-            [
-              ["all", "Tất cả"],
-              ["strength", "Tạ"],
-              ["run", "Chạy"],
-            ] as const
-          ).map(([v, t]) => (
-            <button
-              key={v}
-              onClick={() => setFilter(v)}
-              className={cx(
-                "h-10 rounded-full px-3.5",
-                filter === v ? "bg-accent text-on-accent" : "bg-card text-sub",
-              )}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
+        <div className="text-title3 font-semibold">Nhật ký</div>
+        <Segmented
+          className="w-[13.5rem]"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            ["all", "Tất cả"],
+            ["strength", "Tạ"],
+            ["run", "Chạy"],
+          ]}
+        />
       </div>
 
       {weeks.length === 0 && (
-        <div className="rounded-2xl bg-card p-4 text-center text-sm text-sub">
+        <div className="rounded-2xl bg-card p-4 text-center text-foot text-sub">
           Chưa có buổi nào được lưu. Tập xong bấm “Lưu buổi tập”, hoặc bấm 1
           ngày ở lịch trên để ghi bù buổi cũ.
         </div>
@@ -568,16 +535,16 @@ function SessionLog({ openWorkout }: { openWorkout: (id: string) => void }) {
         return (
           <div key={mon} className="space-y-2">
             <div className="flex items-baseline justify-between gap-2 px-1">
-              <div className="text-lg font-extrabold">
+              <div className="text-head font-semibold">
                 {mon === mondayOf(today)
                   ? "Tuần này"
                   : `${formatShort(mon)} – ${formatShort(addDays(mon, 6))}`}
               </div>
-              <div className="text-base font-semibold text-sub">
+              <div className="text-body text-sub">
                 {done.length} buổi
               </div>
             </div>
-            <div className="divide-y divide-line rounded-3xl bg-card px-4">
+            <div className="divide-y divide-line rounded-2xl bg-card px-4">
               {list.map((s) => (
                 <LogRow key={s.id} s={s} onClick={() => setEdit(s.id)} />
               ))}
@@ -613,45 +580,33 @@ function sessionName(s: Session): string {
   return s.title;
 }
 
-/** 1 dòng nhật ký: ngày · vạch màu (tạ = cổ vịt, chạy/đá banh = xanh dương) · emoji · tên buổi. */
+/** 1 dòng nhật ký: ngày · ô icon màu theo loại · tên buổi. */
 function LogRow({ s, onClick }: { s: Session; onClick: () => void }) {
-  const Icon = TYPE_META[s.type].Icon;
-  const run = s.type === "run" || s.type === "sport";
   const skipped = s.status === "skipped";
   return (
     <button
       onClick={onClick}
-      className="grid w-full grid-cols-[40px_5px_28px_1fr_auto] items-center gap-3 py-3.5 text-left active:opacity-70"
+      className="grid w-full grid-cols-[36px_30px_1fr_auto] items-center gap-3 py-3 text-left active:opacity-70"
     >
       <div className="text-center leading-tight">
-        <div className="text-[13px] font-semibold text-mute">
-          {WEEKDAY_SHORT[weekdayOf(s.date)]}
-        </div>
-        <div className="num text-[18px]">{Number(s.date.slice(8))}</div>
+        <div className="text-foot text-sub">{WEEKDAY_SHORT[weekdayOf(s.date)]}</div>
+        <div className="num text-head">{Number(s.date.slice(8))}</div>
       </div>
-      <i
-        className="h-9 rounded-full"
-        style={{
-          background: skipped
-            ? "var(--line)"
-            : run
-              ? "var(--run)"
-              : "var(--accent)",
-        }}
-      />
-      <Icon size={26} className="text-center" />
+      <span style={skipped ? { opacity: 0.4 } : undefined}>
+        <TypeBadge type={s.type} />
+      </span>
       <div
         className={cx(
-          "line-clamp-2 text-[15px] leading-snug font-bold",
+          "line-clamp-2 text-body leading-snug font-semibold",
           skipped && "text-mute line-through",
         )}
       >
         {sessionName(s)}
       </div>
       {s.status === "partial" ? (
-        <span className="text-sm font-semibold text-sub">rút ngắn</span>
+        <span className="text-foot text-sub">rút ngắn</span>
       ) : skipped ? (
-        <span className="text-sm font-semibold text-bad">bỏ</span>
+        <span className="text-foot text-bad">bỏ</span>
       ) : (
         <span />
       )}
@@ -664,28 +619,29 @@ function Block({
   k,
   v,
   unit,
-  emoji,
+  type,
   bg,
 }: {
   k: string;
   v: string;
   unit?: string;
-  emoji: string;
+  type: "strength" | "run";
   bg: string;
 }) {
+  const I = TYPE_ICON[type];
   return (
     <div
       className="flex flex-col items-center rounded-2xl px-2 py-2.5 text-center text-white"
       style={{ background: bg }}
     >
       <div className="flex items-center gap-1.5 leading-none">
-        <span className="text-xl">{emoji}</span>
-        <span className="num text-[24px]">{v}</span>
+        <I size={20} />
+        <span className="num text-title2">{v}</span>
         {unit && (
-          <span className="text-base font-bold opacity-85">{unit}</span>
+          <span className="text-body font-bold opacity-85">{unit}</span>
         )}
       </div>
-      <div className="mt-1 text-[14px] font-semibold opacity-90">{k}</div>
+      <div className="mt-1 text-callout font-semibold opacity-90">{k}</div>
     </div>
   );
 }
@@ -710,7 +666,7 @@ export function DaySheet({
   return (
     <Sheet open onClose={onClose} title={formatDay(date)}>
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-card2 px-3 py-2.5 text-sm">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-card2 px-3 py-2.5 text-foot">
           <div className="min-w-0 text-sub">
             Kế hoạch:{" "}
             <span className="font-semibold text-ink">
@@ -722,12 +678,12 @@ export function DaySheet({
               </Chip>
             )}
             {isOverridden(plan, date) && (
-              <span className="ml-1 text-[11px] text-accent">đã đổi riêng</span>
+              <span className="ml-1 text-foot text-accent">đã đổi riêng</span>
             )}
           </div>
           <button
             onClick={() => setEditDay(true)}
-            className="flex shrink-0 items-center gap-1 rounded-full bg-card px-2.5 py-1 text-xs font-semibold text-sub"
+            className="flex shrink-0 items-center gap-1 rounded-full bg-card px-2.5 py-1 text-foot font-semibold text-sub"
           >
             <Pencil size={12} /> Sửa
           </button>
@@ -744,7 +700,7 @@ export function DaySheet({
           />
         ))}
         {sessions.some((s) => s.status !== "active") && (
-          <div className="text-center text-[11px] text-mute">
+          <div className="text-center text-foot text-mute">
             Bấm vào buổi để sửa hoặc xoá
           </div>
         )}

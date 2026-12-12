@@ -10,7 +10,7 @@ type Variant = 'primary' | 'ghost' | 'soft' | 'danger' | 'run'
 export function Button({ variant = 'soft', className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
   const v: Record<Variant, string> = {
     primary: 'bg-accent text-on-accent font-semibold',
-    soft: 'bg-card2 text-ink border border-line',
+    soft: 'bg-card2 text-ink font-medium',
     ghost: 'text-sub',
     danger: 'bg-bad-soft text-bad',
     run: 'bg-run text-on-accent font-semibold',
@@ -18,14 +18,14 @@ export function Button({ variant = 'soft', className, ...p }: ButtonHTMLAttribut
   return (
     <button
       {...p}
-      className={cx('inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm transition active:scale-[0.98] disabled:opacity-40', v[variant], className)}
+      className={cx('inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-body transition active:scale-[0.97] disabled:opacity-40', v[variant], className)}
     />
   )
 }
 
 export function Card({ className, children, onClick }: { className?: string; children: ReactNode; onClick?: () => void }) {
   return (
-    <div onClick={onClick} className={cx('rounded-2xl border border-line bg-card p-4', onClick && 'cursor-pointer active:bg-card2', className)}>
+    <div onClick={onClick} className={cx('rounded-2xl bg-card p-4', onClick && 'cursor-pointer transition active:scale-[0.985] active:bg-card2', className)}>
       {children}
     </div>
   )
@@ -39,7 +39,7 @@ export function Chip({ children, tone = 'mute', className }: { children: ReactNo
     sport: 'bg-sport-soft text-sport',
     bad: 'bg-bad-soft text-bad',
   }[tone]
-  return <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium', t, className)}>{children}</span>
+  return <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-foot font-medium', t, className)}>{children}</span>
 }
 
 /** Bảng trượt từ dưới lên. Bấm ra ngoài KHÔNG đóng (tránh mất chữ đang gõ) trừ khi dismissOnBackdrop. */
@@ -57,10 +57,10 @@ export function Sheet({ open, onClose, title, children, dismissOnBackdrop = true
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60" onClick={dismissOnBackdrop ? onClose : undefined}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="sheet-up pb-safe flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-3xl border-t border-line bg-card"
+        className="sheet-up pb-safe flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-[22px] bg-card"
       >
         <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
-          <div className="text-base font-semibold">{title}</div>
+          <div className="text-head font-semibold">{title}</div>
           <button onClick={onClose} className="grid size-9 place-items-center rounded-full bg-card2 text-sub" aria-label="Đóng">
             <X size={18} />
           </button>
@@ -93,7 +93,8 @@ export function NumInput({ value, onChange, className, placeholder, step = 'any'
         const v = parseNum(t)
         if (v !== undefined) onChange(v)
       }}
-      className={cx('h-11 w-full rounded-xl border border-line bg-bg px-2 text-center tnum outline-none focus:border-accent', className)}
+      // nền mặc định bg-bg, trừ khi className tự đặt nền (vd. bg-transparent trong bảng set)
+      className={cx('h-11 w-full rounded-xl px-2 text-center tnum outline-none focus:ring-2 focus:ring-accent', !/bg-/.test(className ?? '') && 'bg-bg', className)}
     />
   )
 }
@@ -122,14 +123,14 @@ export function Scale({ value, onChange, from, to, labels }: { value?: number; o
           <button
             key={v}
             onClick={() => onChange(value === v ? undefined : v)}
-            className={cx('h-10 rounded-lg text-sm tnum', value === v ? 'bg-accent font-semibold text-on-accent' : 'bg-card2 text-sub')}
+            className={cx('h-10 rounded-lg text-foot tnum', value === v ? 'bg-seg-on font-semibold text-seg-on-ink' : 'bg-card2 text-sub')}
           >
             {v}
           </button>
         ))}
       </div>
       {labels && (
-        <div className="mt-1 flex justify-between text-[11px] text-mute">
+        <div className="mt-1 flex justify-between text-foot text-mute">
           <span>{labels[0]}</span>
           <span>{labels[1]}</span>
         </div>
@@ -138,10 +139,45 @@ export function Scale({ value, onChange, from, to, labels }: { value?: number; o
   )
 }
 
+/** Thanh chọn kiểu iPhone (đổi cách xem cùng 1 nội dung): rãnh xám, ô đang chọn = viên sáng hơn + chữ đậm.
+ *  Dùng cho MỌI lựa chọn 2–4 ô ngang hàng trong app (không tô vàng: vàng chỉ dành cho nút chính). */
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  className,
+}: {
+  value: T
+  onChange: (v: T) => void
+  options: readonly (readonly [T, ReactNode])[]
+  className?: string
+}) {
+  return (
+    <div
+      className={cx('grid rounded-[10px] bg-seg-track p-0.5', className)}
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+    >
+      {options.map(([k, l]) => (
+        <button
+          key={k}
+          onClick={() => onChange(k)}
+          aria-pressed={value === k}
+          className={cx(
+            'h-9 truncate rounded-lg px-1 text-body transition',
+            value === k ? 'bg-seg-on font-semibold text-seg-on-ink shadow-[0_2px_6px_rgba(0,0,0,.22)]' : 'text-sub',
+          )}
+        >
+          {l}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function Label({ children }: { children: ReactNode }) {
-  return <div className="mb-2 text-lg font-bold text-ink">{children}</div>
+  return <div className="mb-2 text-head font-semibold text-ink">{children}</div>
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded-2xl border border-dashed border-line p-6 text-center text-sm text-mute">{children}</div>
+  return <div className="rounded-2xl border border-dashed border-line p-6 text-center text-foot text-mute">{children}</div>
 }

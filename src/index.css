@@ -31,6 +31,10 @@
   --hero: #111114;
   --pr: #ffd75e;
   --pr-soft: rgba(242, 199, 92, 0.16);
+  /* Thanh chọn (segmented) kiểu iOS: rãnh xám + viên sáng hơn; vàng chỉ dành cho nút chính */
+  --seg-track: rgba(118, 118, 128, 0.24);
+  --seg-on: #636366;
+  --seg-on-ink: #ffffff;
   color-scheme: dark;
 }
 
@@ -59,6 +63,9 @@
   --hero: #1c1a16;
   --pr: #c98a0b;
   --pr-soft: #f6e7c4;
+  --seg-track: rgba(118, 118, 128, 0.12);
+  --seg-on: #ffffff;
+  --seg-on-ink: #18181b;
   color-scheme: light;
 }
 
@@ -84,7 +91,31 @@
   --color-run-2: var(--run-2);
   --color-pr: var(--pr);
   --color-pr-soft: var(--pr-soft);
+  --color-seg-track: var(--seg-track);
+  --color-seg-on: var(--seg-on);
+  --color-seg-on-ink: var(--seg-on-ink);
   --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+
+  /* Thang cỡ chữ DUY NHẤT của app (theo iOS, gọn hơn 1 bậc). Không gõ text-[Npx] lẻ trong component.
+     Nhỏ nhất 13px (Nam không thích chữ nhỏ). */
+  --text-foot: 13px;
+  --text-foot--line-height: 1.38;
+  --text-callout: 14px;
+  --text-callout--line-height: 1.38;
+  --text-body: 15px;
+  --text-body--line-height: 1.33;
+  --text-head: 17px;
+  --text-head--line-height: 1.29;
+  --text-title3: 20px;
+  --text-title3--line-height: 1.25;
+  --text-title2: 22px;
+  --text-title2--line-height: 1.22;
+  --text-title1: 27px;
+  --text-title1--line-height: 1.15;
+  --text-big: 34px;
+  --text-big--line-height: 1.1;
+  --text-huge: 50px;
+  --text-huge--line-height: 1;
 }
 
 html {
@@ -154,4 +185,14 @@ input[type='number'] {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
+}
+
+/* Tôn trọng "Giảm chuyển động" của iPhone */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

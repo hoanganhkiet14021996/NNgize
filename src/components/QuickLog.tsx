@@ -5,7 +5,7 @@ import { planDayFor, quickPrefill } from "../lib/training";
 import { useStore } from "../store";
 import type { PlanItem } from "../types";
 import { ExercisePicker } from "./ExerciseUI";
-import { TYPE_EMOJI } from "./icons";
+import { TypeBadge } from "./icons";
 import { Button, NumInput, Sheet } from "./ui";
 
 interface Row {
@@ -82,7 +82,7 @@ export function QuickStrengthSheet({
     <Sheet open onClose={onClose} title={`Ghi buổi tạ ${formatShort(date)}`}>
       {title === undefined ? (
         <div className="space-y-3">
-          <p className="text-[14px] text-sub">
+          <p className="text-callout text-sub">
             Chọn buổi đã tập. App điền sẵn kg, rep của lần tập gần nhất, sửa nếu khác rồi bấm Lưu.
           </p>
           <div className="divide-y divide-line rounded-2xl bg-card2 px-3.5">
@@ -92,12 +92,12 @@ export function QuickStrengthSheet({
                 onClick={() => pick(c.title, c.items)}
                 className="flex w-full items-center gap-3 py-3 text-left"
               >
-                <span className="text-xl leading-none">{TYPE_EMOJI.strength}</span>
+                <TypeBadge type="strength" size={28} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-bold">{c.title}</span>
-                  <span className="block text-[13px] text-sub">{c.items.length} bài</span>
+                  <span className="block text-foot text-sub">{c.items.length} bài</span>
                 </span>
-                <span className="text-[13px] text-sub">{c.label}</span>
+                <span className="text-foot text-sub">{c.label}</span>
               </button>
             ))}
             <button onClick={() => pick("Buổi tập", [])} className="flex w-full items-center gap-3 py-3 text-left">
@@ -108,13 +108,13 @@ export function QuickStrengthSheet({
         </div>
       ) : (
         <div className="space-y-3">
-          <button onClick={() => setTitle(undefined)} className="flex items-center gap-1 text-[14px] font-semibold text-sub">
+          <button onClick={() => setTitle(undefined)} className="flex items-center gap-1 text-callout font-semibold text-sub">
             <ArrowLeft size={16} /> Chọn buổi khác
           </button>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="h-11 w-full rounded-xl border border-line bg-bg px-3 font-bold outline-none focus:border-accent"
+            className="h-11 w-full rounded-xl bg-bg px-3 font-bold outline-none focus:ring-2 focus:ring-accent"
           />
           <div className="space-y-2">
             {rows.map((r) => {
@@ -124,8 +124,8 @@ export function QuickStrengthSheet({
                 <div key={r.key} className="rounded-xl bg-card2 p-2.5">
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[14px] font-bold">{e?.name ?? r.exerciseId}</div>
-                      <div className="text-[12px] text-mute">
+                      <div className="truncate text-callout font-bold">{e?.name ?? r.exerciseId}</div>
+                      <div className="text-foot text-mute">
                         {r.from ? `Lần trước ${formatShort(r.from)}` : "Chưa tập lần nào"}
                       </div>
                     </div>
@@ -197,7 +197,7 @@ export function QuickStrengthSheet({
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[12px] text-mute">{label}</span>
+      <span className="mb-1 block text-foot text-mute">{label}</span>
       {children}
     </label>
   );

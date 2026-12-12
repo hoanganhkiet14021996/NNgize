@@ -247,7 +247,7 @@ export function Bars({
         ))}
       </div>
       {labels && (
-        <div className="mt-1 flex gap-1.5 text-center text-[10px] text-mute">
+        <div className="mt-1 flex gap-1.5 text-center text-foot text-mute">
           {labels.map((l, i) => (
             <div key={i} className="flex-1">
               {l}

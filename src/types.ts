@@ -187,6 +187,8 @@ export interface Settings {
   heightCm?: number
   /** Lần sao lưu gần nhất (ms) */
   lastBackupAt?: number
+  /** Lúc bấm ✕ ẩn nhắc sao lưu (ẩn 7 ngày) */
+  backupNudgeOffAt?: number
 }
 
 export type ThemePref = 'auto' | 'light' | 'dark'

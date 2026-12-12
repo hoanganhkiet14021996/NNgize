@@ -37,7 +37,7 @@ export function SessionEditSheet({
           <input
             value={s.title}
             onChange={(e) => patch({ title: e.target.value })}
-            className="h-11 w-full rounded-xl border border-line bg-bg px-3 outline-none focus:border-accent"
+            className="h-11 w-full rounded-xl bg-bg px-3 outline-none focus:ring-2 focus:ring-accent"
           />
         </div>
         <div>
@@ -46,7 +46,7 @@ export function SessionEditSheet({
             type="date"
             value={s.date}
             onChange={(e) => e.target.value && patch({ date: e.target.value })}
-            className="h-11 w-full rounded-xl border border-line bg-bg px-3 outline-none focus:border-accent"
+            className="h-11 w-full rounded-xl bg-bg px-3 outline-none focus:ring-2 focus:ring-accent"
           />
         </div>
         <div className="grid grid-cols-3 gap-2">
@@ -61,11 +61,11 @@ export function SessionEditSheet({
               key={v}
               onClick={() => patch({ status: v })}
               className={cx(
-                "h-11 rounded-xl text-sm font-medium",
+                "h-11 rounded-xl text-foot font-medium",
                 s.status === v
                   ? v === "skipped"
                     ? "bg-bad text-on-accent"
-                    : "bg-accent text-on-accent"
+                    : "bg-seg-on font-semibold text-seg-on-ink"
                   : "bg-card2 text-sub",
               )}
             >
@@ -83,7 +83,7 @@ export function SessionEditSheet({
         {isRun && (
           <div className="grid grid-cols-3 gap-2">
             <label className="block">
-              <span className="mb-1 block text-center text-[11px] text-mute">
+              <span className="mb-1 block text-center text-foot text-mute">
                 Phút
               </span>
               <NumInput
@@ -92,7 +92,7 @@ export function SessionEditSheet({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-center text-[11px] text-mute">
+              <span className="mb-1 block text-center text-foot text-mute">
                 Km
               </span>
               <NumInput
@@ -101,7 +101,7 @@ export function SessionEditSheet({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-center text-[11px] text-mute">
+              <span className="mb-1 block text-center text-foot text-mute">
                 Pace (5:30)
               </span>
               <input
@@ -111,7 +111,7 @@ export function SessionEditSheet({
                 onBlur={(e) =>
                   patch({ run: { ...s.run, paceSec: parsePace(e.target.value) } })
                 }
-                className="h-11 w-full rounded-xl border border-line bg-bg px-2 text-center tnum outline-none focus:border-accent"
+                className="h-11 w-full rounded-xl bg-bg px-2 text-center tnum outline-none focus:ring-2 focus:ring-accent"
               />
             </label>
           </div>
@@ -137,7 +137,7 @@ export function SessionEditSheet({
             value={s.note ?? ""}
             onChange={(e) => patch({ note: e.target.value || undefined })}
             rows={2}
-            className="w-full rounded-xl border border-line bg-bg p-3 outline-none focus:border-accent"
+            className="w-full rounded-xl bg-bg p-3 outline-none focus:ring-2 focus:ring-accent"
           />
         </div>
 
@@ -156,7 +156,7 @@ export function SessionEditSheet({
               <Pencil size={16} /> Sửa bài, kg, rep (mở lại buổi)
             </Button>
             {hasOtherActive && (
-              <p className="-mt-2 text-xs text-mute">
+              <p className="-mt-2 text-foot text-mute">
                 Đang có buổi khác chưa kết thúc — kết thúc buổi đó trước.
               </p>
             )}

@@ -46,7 +46,7 @@ export function AccountCard() {
         </span>
         <div className="min-w-0 flex-1">
           <div className="truncate font-bold">{displayName(auth.user)}</div>
-          <div className={cx("text-[13px]", status === "error" ? "text-bad" : "text-sub")}>{line}</div>
+          <div className={cx("text-foot", status === "error" ? "text-bad" : "text-sub")}>{line}</div>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -86,11 +86,11 @@ function LoginForm() {
     <div className="space-y-3 rounded-2xl bg-card2 p-4">
       <div>
         <div className="font-bold">Đồng bộ điện thoại và máy tính</div>
-        <p className="text-[13px] text-sub">
+        <p className="text-foot text-sub">
           Đăng nhập cùng tài khoản với NomNam. Các buổi đã tập sẽ hiện trên mọi máy.
         </p>
       </div>
-      <div className="grid grid-cols-2 rounded-full bg-bg p-1 text-sm font-semibold">
+      <div className="grid grid-cols-2 rounded-[10px] bg-seg-track p-0.5 text-body">
         {(
           [
             ["login", "Đăng nhập"],
@@ -100,7 +100,7 @@ function LoginForm() {
           <button
             key={v}
             onClick={() => setMode(v)}
-            className={cx("h-9 rounded-full", mode === v ? "bg-accent text-on-accent" : "text-sub")}
+            className={cx("h-9 rounded-lg", mode === v ? "bg-seg-on font-semibold text-seg-on-ink shadow-sm" : "text-sub")}
           >
             {t}
           </button>
@@ -120,7 +120,7 @@ function LoginForm() {
             onChange={(e) => setUsername(e.target.value)}
             autoComplete="username"
             autoCapitalize="none"
-            className="h-11 w-full rounded-xl border border-line bg-bg px-3 outline-none focus:border-accent"
+            className="h-11 w-full rounded-xl bg-bg px-3 outline-none focus:ring-2 focus:ring-accent"
           />
         </div>
         <div>
@@ -131,10 +131,10 @@ function LoginForm() {
             autoComplete={mode === "login" ? "current-password" : "new-password"}
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, PIN_LENGTH))}
-            className="num h-11 w-full rounded-xl border border-line bg-bg px-3 tracking-[0.4em] outline-none focus:border-accent"
+            className="num h-11 w-full rounded-xl bg-bg px-3 tracking-[0.4em] outline-none focus:ring-2 focus:ring-accent"
           />
         </div>
-        {err && <p className="text-[13px] text-bad">{err}</p>}
+        {err && <p className="text-foot text-bad">{err}</p>}
         <Button type="submit" variant="primary" className="w-full" disabled={busy || !!invalid}>
           {busy ? "Đang đăng nhập…" : mode === "login" ? "Đăng nhập" : "Tạo tài khoản"}
         </Button>

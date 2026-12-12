@@ -5,7 +5,7 @@ import { todayKey, weekdayOf } from "../lib/date";
 import { useStore } from "../store";
 import type { PlanDay, WorkoutTemplate } from "../types";
 import { DayForm } from "./DayForm";
-import { TYPE_EMOJI } from "./icons";
+import { TypeBadge } from "./icons";
 import { Button, ConfirmButton, Sheet } from "./ui";
 
 const NEW_TITLE = "Buổi mới";
@@ -22,22 +22,22 @@ export function TemplateLibrary() {
   return (
     <section className="space-y-2">
       <header>
-        <div className="text-xl font-bold">Kho buổi tập</div>
-        <div className="text-sm text-sub">
+        <div className="text-title3 font-bold">Kho buổi tập</div>
+        <div className="text-foot text-sub">
           Buổi đã lưu sẵn bài, set, rep. Số kg app tự điền theo lần tập gần nhất.
         </div>
       </header>
-      <div className="divide-y divide-line rounded-3xl bg-card px-4">
+      <div className="divide-y divide-line rounded-2xl bg-card px-4">
         {templates.map((t) => (
           <button
             key={t.id}
             onClick={() => setOpen(t.id)}
             className="flex w-full items-center gap-3 py-3.5 text-left"
           >
-            <span className="text-[22px] leading-none">{TYPE_EMOJI.strength}</span>
+            <TypeBadge type="strength" size={32} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-bold">{t.title}</span>
-              <span className="block text-[13px] text-sub">{templateSummary(t)}</span>
+              <span className="block truncate text-body font-bold">{t.title}</span>
+              <span className="block text-foot text-sub">{templateSummary(t)}</span>
             </span>
             <ChevronRight size={18} className="text-mute" />
           </button>
@@ -115,7 +115,7 @@ function TemplateSheet({
                       saveTemplate({ id: t.id, title: t.title, items: [...t.items, ...copyItems(x.items)] });
                       setMerge(false);
                     }}
-                    className="flex items-center justify-between rounded-xl bg-card2 px-3 py-2.5 text-left text-sm"
+                    className="flex items-center justify-between rounded-xl bg-card2 px-3 py-2.5 text-left text-foot"
                   >
                     <span className="font-semibold">{x.title}</span>
                     <span className="text-sub">+{x.items.length} bài</span>

@@ -147,7 +147,7 @@ export default function ExerciseModel({ url, ex }: { url: string; ex: Exercise }
         >
           {playing ? <Pause size={16} /> : <Play size={16} />}
         </button>
-        <div className="flex gap-1 rounded-full bg-black/50 p-1 text-xs">
+        <div className="flex gap-1 rounded-full bg-black/50 p-1 text-foot">
           {[0.5, 1].map((s) => (
             <button
               key={s}
@@ -159,7 +159,7 @@ export default function ExerciseModel({ url, ex }: { url: string; ex: Exercise }
           ))}
         </div>
       </div>
-      <div className="pointer-events-none absolute left-2 top-2 rounded-full bg-black/40 px-2 py-0.5 text-[11px] text-white/70">
+      <div className="pointer-events-none absolute left-2 top-2 rounded-full bg-black/40 px-2 py-0.5 text-foot text-white/70">
         Kéo để xoay · chụm để phóng to
       </div>
     </div>

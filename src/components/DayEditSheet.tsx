@@ -38,7 +38,7 @@ export function DayEditSheet({
   return (
     <Sheet open onClose={onClose} title={`Sửa buổi · ${formatDay(date)}`}>
       <div className="space-y-4">
-        <div className="grid grid-cols-2 rounded-full bg-card2 p-1 text-sm font-semibold">
+        <div className="grid grid-cols-2 rounded-[10px] bg-seg-track p-0.5 text-body">
           {(
             [
               ["once", `Chỉ ngày ${formatShort(date)}`],
@@ -49,8 +49,8 @@ export function DayEditSheet({
               key={v}
               onClick={() => setMode(v)}
               className={cx(
-                "h-9 rounded-full",
-                mode === v ? "bg-accent text-on-accent" : "text-sub",
+                "h-9 truncate rounded-lg px-1",
+                mode === v ? "bg-seg-on font-semibold text-seg-on-ink shadow-sm" : "text-sub",
               )}
             >
               {t}
@@ -61,7 +61,7 @@ export function DayEditSheet({
         {mode === "once" ? (
           <div className="space-y-2">
             {overridden && (
-              <div className="flex items-center justify-between gap-2 rounded-xl bg-accent-soft px-3 py-2 text-sm text-accent">
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-accent-soft px-3 py-2 text-foot text-accent">
                 <span>Ngày này đã đổi riêng.</span>
                 <button
                   onClick={() => (setDayOverride(date, undefined), setVer(ver + 1))}
@@ -85,7 +85,7 @@ export function DayEditSheet({
                         setPick(false);
                         setVer(ver + 1);
                       }}
-                      className="flex items-center justify-between rounded-xl bg-card2 px-3 py-2.5 text-left text-sm"
+                      className="flex items-center justify-between rounded-xl bg-card2 px-3 py-2.5 text-left text-foot"
                     >
                       <span>
                         <span className="text-mute">{label} · </span>
@@ -101,7 +101,7 @@ export function DayEditSheet({
           </div>
         ) : (
           overridden && (
-            <div className="rounded-xl bg-sport-soft px-3 py-2 text-sm text-sport">
+            <div className="rounded-xl bg-sport-soft px-3 py-2 text-foot text-sport">
               Ngày {formatShort(date)} đang dùng bản đổi riêng, nên sửa ở đây
               chỉ áp dụng cho các {WEEKDAY_LONG[wd]} khác.
             </div>

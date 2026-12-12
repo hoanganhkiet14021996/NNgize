@@ -46,9 +46,9 @@ export function SettingsSheet({
                 key={w}
                 onClick={() => setWeeks(w)}
                 className={cx(
-                  "h-10 rounded-lg text-sm",
+                  "h-10 rounded-lg text-foot",
                   weeks === w
-                    ? "bg-accent font-semibold text-on-accent"
+                    ? "bg-seg-on font-semibold text-seg-on-ink"
                     : "bg-card2 text-sub",
                 )}
               >
@@ -72,7 +72,7 @@ export function SettingsSheet({
               <Download size={16} /> Tải .md
             </Button>
           </div>
-          <p className="mt-1.5 text-xs text-mute">
+          <p className="mt-1.5 text-foot text-mute">
             Gồm kế hoạch, tổng từng tuần, chi tiết từng set, kỷ lục.
             Dán vào AI để xin gợi ý tuần sau.
           </p>
@@ -92,9 +92,9 @@ export function SettingsSheet({
                 key={v}
                 onClick={() => s.setSettings({ theme: v })}
                 className={cx(
-                  "h-10 rounded-lg text-sm",
+                  "h-10 rounded-lg text-foot",
                   (s.settings.theme ?? "auto") === v
-                    ? "bg-accent font-semibold text-on-accent"
+                    ? "bg-seg-on font-semibold text-seg-on-ink"
                     : "bg-card2 text-sub",
                 )}
               >
@@ -113,16 +113,16 @@ export function SettingsSheet({
           />
           {s.settings.restTimer && (
             <div className="pb-2">
-              <div className="mb-1.5 text-sm">Nghỉ giữa set</div>
+              <div className="mb-1.5 text-foot">Nghỉ giữa set</div>
               <div className="grid grid-cols-5 gap-1.5">
                 {[0, 60, 90, 120, 180].map((v) => (
                   <button
                     key={v}
                     onClick={() => s.setSettings({ restSec: v })}
                     className={cx(
-                      "h-10 rounded-lg text-sm",
+                      "h-10 rounded-lg text-foot",
                       (s.settings.restSec ?? 0) === v
-                        ? "bg-accent font-semibold text-on-accent"
+                        ? "bg-seg-on font-semibold text-seg-on-ink"
                         : "bg-card2 text-sub",
                     )}
                   >
@@ -132,7 +132,7 @@ export function SettingsSheet({
                   </button>
                 ))}
               </div>
-              <p className="mt-1.5 text-xs text-mute">
+              <p className="mt-1.5 text-foot text-mute">
                 "Theo bài" = bài nặng nhiều khớp (squat, đẩy ngực, kéo) nghỉ
                 2–3', bài nhỏ (tay, vai bên) ~1–1,5', core/prehab ~45". Đang
                 nghỉ vẫn bấm +30s / −15s được.
@@ -209,7 +209,7 @@ export function SettingsSheet({
               e.target.value = "";
             }}
           />
-          <p className="mt-1.5 text-xs text-mute">
+          <p className="mt-1.5 text-foot text-mute">
             {s.settings.lastBackupAt
               ? `Sao lưu gần nhất: ${new Date(s.settings.lastBackupAt).toLocaleDateString("vi-VN")}. `
               : "Chưa sao lưu lần nào. "}
@@ -226,13 +226,13 @@ export function SettingsSheet({
           Xoá toàn bộ dữ liệu
         </ConfirmButton>
         {msg && (
-          <div className="rounded-xl bg-accent-soft p-3 text-center text-sm text-accent">
+          <div className="rounded-xl bg-accent-soft p-3 text-center text-foot text-accent">
             {msg}
           </div>
         )}
         <div className="flex flex-col items-center gap-1.5 pt-4 pb-2 text-sub">
           <AppLogo size={44} />
-          <div className="text-[13px] font-bold">NNgize</div>
+          <div className="text-foot font-bold">NNgize</div>
         </div>
       </div>
     </Sheet>
@@ -251,7 +251,7 @@ function Toggle({
   return (
     <button
       onClick={() => set(!on)}
-      className="flex w-full items-center justify-between py-2 text-left text-sm"
+      className="flex w-full items-center justify-between py-2 text-left text-foot"
     >
       {label}
       <span

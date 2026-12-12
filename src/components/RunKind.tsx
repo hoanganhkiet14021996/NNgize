@@ -18,7 +18,7 @@ export function RunKindPicker({
           type="button"
           onClick={() => onChange(value === k.v ? undefined : k.v)}
           className={cx(
-            "h-10 rounded-xl text-sm font-medium",
+            "h-10 rounded-xl text-foot font-medium",
             value === k.v ? "bg-run text-on-accent" : "bg-card2 text-sub",
           )}
         >

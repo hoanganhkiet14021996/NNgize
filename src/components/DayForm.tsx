@@ -48,9 +48,9 @@ export function DayForm({
               })
             }
             className={cx(
-              "h-10 rounded-lg text-sm",
+              "h-10 rounded-lg text-foot",
               type === t
-                ? "bg-accent font-semibold text-on-accent"
+                ? "bg-seg-on font-semibold text-seg-on-ink"
                 : "bg-card2 text-sub",
             )}
           >
@@ -65,7 +65,7 @@ export function DayForm({
           value={day.title}
           onChange={(e) => onPatch({ title: e.target.value })}
           placeholder="vd. Push, Pull, Chân…"
-          className="h-11 w-full rounded-xl border border-line bg-bg px-3 outline-none focus:border-accent"
+          className="h-11 w-full rounded-xl bg-bg px-3 outline-none focus:ring-2 focus:ring-accent"
         />
       </div>
 
@@ -80,10 +80,10 @@ export function DayForm({
               })
             }
             rows={2}
-            className="w-full rounded-xl border border-line bg-bg p-3 text-sm outline-none focus:border-accent"
+            className="w-full rounded-xl bg-bg p-3 text-foot outline-none focus:ring-2 focus:ring-accent"
           />
           <label className="block">
-            <span className="mb-1 block text-[11px] text-mute">
+            <span className="mb-1 block text-foot text-mute">
               Thời gian dự kiến (phút)
             </span>
             <NumInput
@@ -104,7 +104,7 @@ export function DayForm({
               <Label>Theo tuần trong chu kỳ</Label>
               {day.run.byWeek.map((t, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <span className="w-8 text-xs text-mute">T{i + 1}</span>
+                  <span className="w-8 text-foot text-mute">T{i + 1}</span>
                   <input
                     value={t}
                     onChange={(e) =>
@@ -117,7 +117,7 @@ export function DayForm({
                         },
                       })
                     }
-                    className="h-10 flex-1 rounded-lg border border-line bg-bg px-2 text-sm outline-none focus:border-accent"
+                    className="h-10 flex-1 rounded-lg bg-bg px-2 text-foot outline-none focus:ring-2 focus:ring-accent"
                   />
                 </div>
               ))}
@@ -125,7 +125,7 @@ export function DayForm({
           )}
           {!day.run?.byWeek && day.run && (
             <Button
-              className="min-h-9 text-xs"
+              className="min-h-9 text-foot"
               onClick={() =>
                 onPatch({
                   run: { ...day.run!, byWeek: Array(4).fill(day.run!.target) },
@@ -145,7 +145,7 @@ export function DayForm({
             {items.map((it, i) => (
               <div key={it.id} className="rounded-xl bg-bg p-2.5">
                 <div className="flex items-center gap-1">
-                  <div className="min-w-0 flex-1 truncate text-sm font-medium">
+                  <div className="min-w-0 flex-1 truncate text-foot font-medium">
                     {ex(it.exerciseId)?.name ?? it.exerciseId}
                   </div>
                   <button
@@ -198,14 +198,14 @@ export function DayForm({
                     }
                   />
                   <label className="block">
-                    <span className="mb-1 block text-[11px] text-mute">Nhóm</span>
+                    <span className="mb-1 block text-foot text-mute">Nhóm</span>
                     <input
                       value={it.block ?? ""}
                       onChange={(e) =>
                         setItem(it.id, { block: e.target.value || undefined })
                       }
                       placeholder="Chính"
-                      className="h-11 w-full rounded-xl border border-line bg-bg px-2 text-center text-sm outline-none focus:border-accent"
+                      className="h-11 w-full rounded-xl bg-bg px-2 text-center text-foot outline-none focus:ring-2 focus:ring-accent"
                     />
                   </label>
                 </div>
@@ -215,7 +215,7 @@ export function DayForm({
                     setItem(it.id, { note: e.target.value || undefined })
                   }
                   placeholder="Ghi chú bài (tuỳ chọn)"
-                  className="mt-1.5 h-9 w-full rounded-lg border border-line bg-bg px-2 text-xs outline-none focus:border-accent"
+                  className="mt-1.5 h-9 w-full rounded-lg bg-bg px-2 text-foot outline-none focus:ring-2 focus:ring-accent"
                 />
               </div>
             ))}
@@ -256,9 +256,9 @@ export function DayForm({
                           })
                         }
                         className={cx(
-                          "flex h-9 items-center gap-1 rounded-lg px-2.5 text-sm",
+                          "flex h-9 items-center gap-1 rounded-lg px-2.5 text-foot",
                           x.type === t
-                            ? "bg-accent font-semibold text-on-accent"
+                            ? "bg-seg-on font-semibold text-seg-on-ink"
                             : "bg-card2 text-sub",
                         )}
                       >
@@ -283,13 +283,13 @@ export function DayForm({
                   value={x.title}
                   onChange={(e) => setX({ title: e.target.value })}
                   placeholder="Tên, vd. Đá banh tối"
-                  className="h-10 w-full rounded-lg border border-line bg-bg px-2 text-sm outline-none focus:border-accent"
+                  className="h-10 w-full rounded-lg bg-bg px-2 text-foot outline-none focus:ring-2 focus:ring-accent"
                 />
                 <input
                   value={x.target ?? ""}
                   onChange={(e) => setX({ target: e.target.value || undefined })}
                   placeholder="Mục tiêu (tuỳ chọn), vd. 40' Zone 2"
-                  className="h-10 w-full rounded-lg border border-line bg-bg px-2 text-sm outline-none focus:border-accent"
+                  className="h-10 w-full rounded-lg bg-bg px-2 text-foot outline-none focus:ring-2 focus:ring-accent"
                 />
               </div>
             );
@@ -324,7 +324,7 @@ export function DayForm({
           }
           rows={3}
           placeholder={"Mobility 10'\nGiãn cơ sau chạy"}
-          className="w-full rounded-xl border border-line bg-bg p-3 text-sm outline-none focus:border-accent"
+          className="w-full rounded-xl bg-bg p-3 text-foot outline-none focus:ring-2 focus:ring-accent"
         />
       </div>
       <div>
@@ -333,7 +333,7 @@ export function DayForm({
           value={day.note ?? ""}
           onChange={(e) => onPatch({ note: e.target.value || undefined })}
           rows={2}
-          className="w-full rounded-xl border border-line bg-bg p-3 text-sm outline-none focus:border-accent"
+          className="w-full rounded-xl bg-bg p-3 text-foot outline-none focus:ring-2 focus:ring-accent"
         />
       </div>
         </>
@@ -373,7 +373,7 @@ function Num({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] text-mute">{label}</span>
+      <span className="mb-1 block text-foot text-mute">{label}</span>
       <NumInput value={value} onChange={onChange} />
     </label>
   );

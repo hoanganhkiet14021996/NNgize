@@ -70,7 +70,7 @@ export function DayLogSheet({
       dismissOnBackdrop={false}
     >
       <div className="space-y-4">
-        <div className="text-sm text-sub">
+        <div className="text-foot text-sub">
           {formatDay(date)}
           {day && isRun && (
             <div className="mt-1 text-run">{runTargetFor(plan, day, date)}</div>
@@ -81,7 +81,7 @@ export function DayLogSheet({
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="h-11 w-full rounded-xl border border-line bg-bg px-3 outline-none focus:border-accent"
+            className="h-11 w-full rounded-xl bg-bg px-3 outline-none focus:ring-2 focus:ring-accent"
           />
         </div>
         <div className="grid grid-cols-3 gap-2">
@@ -96,11 +96,11 @@ export function DayLogSheet({
               key={v}
               onClick={() => setStatus(v)}
               className={cx(
-                "h-11 rounded-xl text-sm font-medium",
+                "h-11 rounded-xl text-foot font-medium",
                 status === v
                   ? v === "skipped"
                     ? "bg-bad text-on-accent"
-                    : "bg-accent text-on-accent"
+                    : "bg-seg-on font-semibold text-seg-on-ink"
                   : "bg-card2 text-sub",
               )}
             >
@@ -131,7 +131,7 @@ export function DayLogSheet({
                     placeholder={
                       paceSec ? formatPace(paceSec).replace("/km", "") : "–"
                     }
-                    className="h-11 w-full rounded-xl border border-line bg-bg px-2 text-center tnum outline-none focus:border-accent"
+                    className="h-11 w-full rounded-xl bg-bg px-2 text-center tnum outline-none focus:ring-2 focus:ring-accent"
                   />
                 </Field>
               </div>
@@ -155,7 +155,7 @@ export function DayLogSheet({
                         on ? checked.filter((x) => x !== t) : [...checked, t],
                       )
                     }
-                    className="flex w-full items-center gap-3 rounded-xl bg-card2 px-3 py-2.5 text-left text-sm"
+                    className="flex w-full items-center gap-3 rounded-xl bg-card2 px-3 py-2.5 text-left text-foot"
                   >
                     <span
                       className={cx(
@@ -197,7 +197,7 @@ export function DayLogSheet({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={2}
-            className="w-full rounded-xl border border-line bg-bg p-3 outline-none focus:border-accent"
+            className="w-full rounded-xl bg-bg p-3 outline-none focus:ring-2 focus:ring-accent"
             placeholder={
               status === "skipped"
                 ? "Lý do bỏ (mệt, mưa, đau…)"
@@ -216,7 +216,7 @@ export function DayLogSheet({
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-center text-[11px] text-mute">
+      <span className="mb-1 block text-center text-foot text-mute">
         {label}
       </span>
       {children}

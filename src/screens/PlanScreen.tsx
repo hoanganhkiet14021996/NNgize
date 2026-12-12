@@ -32,8 +32,8 @@ export function PlanScreen() {
     <div className="space-y-4">
       <TemplateLibrary />
       <header className="pt-2">
-        <div className="text-xl font-bold">Lịch lặp hằng tuần</div>
-        <div className="text-sm text-sub">{plan.name} · lặp lại mỗi tuần. Muốn đổi riêng 1 ngày: bấm ngày đó ở Lịch tập hoặc "Sửa" ở Hôm nay.</div>
+        <div className="text-title3 font-bold">Lịch lặp hằng tuần</div>
+        <div className="text-foot text-sub">{plan.name} · lặp lại mỗi tuần. Muốn đổi riêng 1 ngày: bấm ngày đó ở Lịch tập hoặc "Sửa" ở Hôm nay.</div>
       </header>
 
       {hasCycle(plan) && (
@@ -67,19 +67,19 @@ export function PlanScreen() {
               }
             />
           </div>
-          <div className="flex items-center justify-between gap-2 text-sm">
+          <div className="flex items-center justify-between gap-2 text-foot">
             <span className="text-sub">
               Tuần 1 bắt đầu: {formatShort(mondayOf(plan.cycleStart))}
             </span>
             <Button
-              className="min-h-9 text-xs"
+              className="min-h-9 text-foot"
               onClick={() => setPlan({ ...plan, cycleStart: mondayOf(today) })}
             >
               Đặt tuần này = tuần 1
             </Button>
           </div>
           {plan.notes?.map((n) => (
-            <div key={n} className="text-xs text-mute">
+            <div key={n} className="text-foot text-mute">
               • {n}
             </div>
           ))}
@@ -88,7 +88,7 @@ export function PlanScreen() {
       {!hasCycle(plan) && !!plan.notes?.length && (
         <Card className="space-y-1">
           {plan.notes?.map((n) => (
-            <div key={n} className="text-xs text-mute">
+            <div key={n} className="text-foot text-mute">
               • {n}
             </div>
           ))}
@@ -133,7 +133,7 @@ function Num({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] text-mute">{label}</span>
+      <span className="mb-1 block text-foot text-mute">{label}</span>
       <NumInput value={value} onChange={onChange} />
     </label>
   );
@@ -158,7 +158,7 @@ function DayEditor({
         onClick={toggle}
         className="flex w-full items-center gap-3 p-4 text-left"
       >
-        <div className="w-14 text-sm text-mute">{WEEKDAY_LONG[weekday]}</div>
+        <div className="w-14 text-foot text-mute">{WEEKDAY_LONG[weekday]}</div>
         <meta.Icon size={16} className="shrink-0 text-mute" />
         <div className="min-w-0 flex-1 truncate font-medium">
           {day?.title || "Nghỉ"}

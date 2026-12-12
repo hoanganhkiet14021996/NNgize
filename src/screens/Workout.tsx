@@ -104,10 +104,10 @@ export function Workout({
             <ChevronDown size={20} />
           </button>
           <div className="flex-1 text-center">
-            <div className="truncate text-sm font-semibold">
+            <div className="truncate text-foot font-semibold">
               {session.title}
             </div>
-            <div className="text-xs text-mute tnum">
+            <div className="text-foot text-mute tnum">
               {formatClock((now - (session.startedAt ?? now)) / 1000)}
             </div>
           </div>
@@ -199,7 +199,7 @@ export function Workout({
             {isLast || allDone ? (
               <Button
                 variant="primary"
-                className="h-12 flex-1 rounded-2xl text-base font-bold"
+                className="h-12 flex-1 rounded-2xl text-body font-bold"
                 onClick={() => setFinish(true)}
               >
                 <Check size={18} /> Kết thúc buổi
@@ -207,7 +207,7 @@ export function Workout({
             ) : (
               <Button
                 variant={entry && entryDone(entry) ? "primary" : "soft"}
-                className="h-12 flex-1 rounded-2xl text-base font-semibold"
+                className="h-12 flex-1 rounded-2xl text-body font-semibold"
                 onClick={() => go(cur + 1)}
               >
                 Bài sau <ChevronRight size={18} />
@@ -240,7 +240,7 @@ export function Workout({
                 >
                   <span
                     className={cx(
-                      "grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold",
+                      "grid size-7 shrink-0 place-items-center rounded-full text-foot font-bold",
                       entryDone(e)
                         ? "bg-accent text-on-accent"
                         : "bg-bg text-sub",
@@ -248,10 +248,10 @@ export function Workout({
                   >
                     {entryDone(e) ? <Check size={14} strokeWidth={3} /> : i + 1}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                  <span className="min-w-0 flex-1 truncate text-foot font-medium">
                     {ex?.name ?? e.exerciseId}
                   </span>
-                  <span className="text-xs text-mute tnum">
+                  <span className="text-foot text-mute tnum">
                     {d}/{e.sets.length}
                   </span>
                 </button>
@@ -316,25 +316,25 @@ function ProgressBlock({ session }: { session: Session }) {
   const col = (big: ReactNode, label: string) => (
     <div className="min-w-0 flex-1">
       <div className="truncate leading-none">{big}</div>
-      <div className="mt-1 truncate text-[13px] font-semibold text-sub">{label}</div>
+      <div className="mt-1 truncate text-foot font-semibold text-sub">{label}</div>
     </div>
   );
   const frac = (d: number, t: number) => (
     <>
-      <span className="num text-[22px]">{d}</span>
-      <span className="num text-[15px] text-mute">/{t}</span>
+      <span className="num text-title2">{d}</span>
+      <span className="num text-body text-mute">/{t}</span>
     </>
   );
   return (
-    <div className="flex items-center gap-3 rounded-3xl bg-card px-3.5 py-3">
+    <div className="flex items-center gap-3 rounded-2xl bg-card px-3.5 py-3">
       <Ring value={p.pct / 100} size={58} stroke={7}>
-        <span className="num text-[16px]">{p.pct >= 100 ? "✓" : `${p.pct}%`}</span>
+        <span className="num text-body">{p.pct >= 100 ? "✓" : `${p.pct}%`}</span>
       </Ring>
       {col(frac(p.doneEx, p.totalEx), leftEx ? `bài, còn ${leftEx}` : "bài, xong")}
       {col(frac(p.doneSets, p.totalSets), leftSets ? `set, còn ${leftSets}` : "set, xong")}
       {col(
-        <span className="num text-[22px]">{leftSets ? `~${p.minsLeft}` : 0}</span>,
-        "phút còn lại",
+        <span className="num text-title2">{leftSets ? p.minsLeft : 0}</span>,
+        "phút nữa",
       )}
     </div>
   );
@@ -352,7 +352,7 @@ function DeloadNote({ date }: { date: string }) {
   const plan = useStore((s) => s.plan);
   if (!isDeload(plan, date)) return null;
   return (
-    <div className="mb-3 rounded-xl bg-run-soft px-3 py-2 text-sm text-run">
+    <div className="mb-3 rounded-xl bg-run-soft px-3 py-2 text-foot text-run">
       Tuần deload: bớt ~{plan.deloadPct}% set, tạ nhẹ hơn.
     </div>
   );
@@ -407,10 +407,8 @@ function EntryView({
   const [menu, setMenu] = useState(false);
   const [swap, setSwap] = useState(false);
   const firstUndone = entry.sets.findIndex((x) => !x.done);
-  const [selRaw, setSel] = useState(
-    firstUndone < 0 ? Math.max(0, entry.sets.length - 1) : firstUndone,
-  );
-  const sel = Math.min(selRaw, Math.max(0, entry.sets.length - 1));
+  // Set "đang làm" = set đầu tiên chưa tick (dòng nổi bật trong bảng; menu khởi động áp cho set này)
+  const sel = firstUndone < 0 ? Math.max(0, entry.sets.length - 1) : firstUndone;
   const set = entry.sets[sel];
   const allDone = entry.sets.length > 0 && entry.sets.every((x) => x.done);
   const isTime = ex?.mode === "time";
@@ -427,28 +425,24 @@ function EntryView({
 
   const patch = (p: Partial<SetLog>) =>
     set && s.updateSet(session.id, entry.id, set.id, p);
-  const bump = (k: "weight" | "reps", d: number) => {
-    if (!set) return;
-    const v = Math.max(0, Math.round(((set[k] ?? 0) + d) * 100) / 100);
-    patch({ [k]: v });
-  };
-  const complete = () => {
-    if (!set) return;
+  const patchAt = (x: SetLog, p: Partial<SetLog>) =>
+    s.updateSet(session.id, entry.id, x.id, p);
+  const bumpAt = (x: SetLog, k: "weight" | "reps", d: number) =>
+    patchAt(x, { [k]: Math.max(0, Math.round(((x[k] ?? 0) + d) * 100) / 100) });
+  const toggle = (x: SetLog) => {
     unlockAudio();
-    if (set.done) return patch({ done: false });
-    patch({ done: true });
+    if (x.done) return patchAt(x, { done: false });
+    patchAt(x, { done: true });
     if (s.settings.vibrate) vibrate(30);
     if (s.settings.restTimer && ex)
       s.startRest(restFor(ex, s.settings.restSec, planItem?.rest));
-    const nxt = entry.sets.findIndex((x, i) => i !== sel && !x.done);
-    if (nxt >= 0) setSel(nxt);
   };
 
   return (
     <div className="flex flex-col gap-3">
       <div className="text-center">
-        <div className="flex items-center justify-center gap-2 text-xs text-mute">
-          Bài {index + 1}/{total} · Set {sel + 1}/{entry.sets.length}
+        <div className="flex items-center justify-center gap-2 text-foot text-mute">
+          Bài {index + 1}/{total}, set {Math.min(sel + 1, entry.sets.length)}/{entry.sets.length}
           {planItem?.block && planItem.block !== "Chính" && (
             <Chip tone="sport">{planItem.block}</Chip>
           )}
@@ -457,7 +451,7 @@ function EntryView({
           <span className="size-9 shrink-0" />
           <button
             onClick={() => setInfo(true)}
-            className="min-w-0 flex-1 text-2xl leading-tight font-extrabold"
+            className="min-w-0 flex-1 text-title2 leading-tight font-bold"
           >
             {ex?.name ?? entry.exerciseId}{" "}
             <Info size={15} className="inline align-baseline text-mute" />
@@ -471,7 +465,7 @@ function EntryView({
           </button>
         </div>
         {target && (
-          <div className="text-sm text-sub">
+          <div className="text-foot text-sub">
             Mục tiêu {entry.sets.length} × {target} {unit}
             {planItem?.note ? ` · ${planItem.note}` : ""}
           </div>
@@ -479,7 +473,7 @@ function EntryView({
         {sug && (
           <div
             className={cx(
-              "text-sm",
+              "text-foot",
               sug.progress === "up" ? "font-semibold text-accent" : "text-mute",
             )}
           >
@@ -487,7 +481,7 @@ function EntryView({
           </div>
         )}
         {last && (
-          <div className="text-xs text-mute">
+          <div className="text-foot text-mute">
             Lần trước:{" "}
             {last.sets
               .map((x) =>
@@ -500,85 +494,27 @@ function EntryView({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {entry.sets.map((x, i) => (
-          <button
-            key={x.id}
-            onClick={() => setSel(i)}
-            aria-label={`Set ${i + 1}`}
-            className={cx(
-              "grid size-11 place-items-center rounded-full text-sm font-extrabold tnum",
-              x.done
-                ? "bg-accent text-on-accent"
-                : i === sel
-                  ? "border-2 border-accent bg-accent-soft text-accent"
-                  : "border-2 border-line text-mute",
-              x.done && i === sel && "ring-2 ring-accent ring-offset-2 ring-offset-bg",
-            )}
-          >
-            {x.done ? (x.reps ?? "✓") : i + 1}
-          </button>
-        ))}
-        <button
-          onClick={() => {
-            const undone = [...entry.sets].reverse().find((x) => !x.done);
-            const lastSet = undone ?? entry.sets[entry.sets.length - 1];
-            if (lastSet) s.removeSet(session.id, entry.id, lastSet.id);
-          }}
-          disabled={!entry.sets.length}
-          className="grid size-9 place-items-center rounded-full bg-card text-sub disabled:opacity-40"
-          aria-label="Bớt set"
-        >
-          <Minus size={16} />
-        </button>
-        <button
-          onClick={() => s.addSet(session.id, entry.id)}
-          className="grid size-9 place-items-center rounded-full bg-card text-sub"
-          aria-label="Thêm set"
-        >
-          <Plus size={16} />
-        </button>
-      </div>
-
-      {set && !isTime && (
-        <BigNumber
-          label={ex?.mode === "bodyweight" ? "TẠ ĐEO THÊM (KG)" : "KG"}
-          value={set.weight}
-          onChange={(v) => patch({ weight: v })}
-          onStep={(d) => bump("weight", d * wStep)}
-          done={set.done}
-        />
-      )}
-      {set && (
-        <BigNumber
-          label={
-            isTime
-              ? `GIÂY${ex?.perSide ? " (MỖI BÊN)" : ""}`
-              : `REP${ex?.perSide ? " (MỖI BÊN)" : ""}`
-          }
-          value={set.reps}
-          onChange={(v) => patch({ reps: v })}
-          onStep={(d) => bump("reps", d * rStep)}
-          done={set.done}
-        />
-      )}
-
-      {set && (
-        <Button
-          variant={set.done ? "soft" : "primary"}
-          className="h-16 rounded-2xl text-lg font-extrabold"
-          onClick={complete}
-        >
-          <Check size={22} strokeWidth={3} />{" "}
-          {set.done
-            ? `Set ${sel + 1} đã xong · bấm để bỏ`
-            : `Xong set ${sel + 1}`}
-        </Button>
-      )}
+      <SetTable
+        sets={entry.sets}
+        current={firstUndone}
+        showWeight={!isTime}
+        weightLabel={ex?.mode === "bodyweight" ? "Kg thêm" : "Kg"}
+        repLabel={`${isTime ? "Giây" : "Rep"}${ex?.perSide ? " mỗi bên" : ""}`}
+        onWeight={(x, v) => patchAt(x, { weight: v })}
+        onReps={(x, v) => patchAt(x, { reps: v })}
+        onBump={(x, k, d) => bumpAt(x, k, d * (k === "weight" ? wStep : rStep))}
+        onToggle={toggle}
+        onAdd={() => s.addSet(session.id, entry.id)}
+        onRemove={() => {
+          const undone = [...entry.sets].reverse().find((x) => !x.done);
+          const lastSet = undone ?? entry.sets[entry.sets.length - 1];
+          if (lastSet) s.removeSet(session.id, entry.id, lastSet.id);
+        }}
+      />
       {allDone && (
         <Button
           variant="primary"
-          className="h-14 rounded-2xl text-base font-bold"
+          className="h-14 rounded-2xl text-body font-bold"
           onClick={index >= total - 1 ? onFinish : onNext}
         >
           {index >= total - 1 ? "Kết thúc buổi tập" : "Sang bài sau"}{" "}
@@ -586,7 +522,7 @@ function EntryView({
         </Button>
       )}
       {nextName && (
-        <div className="text-center text-sm text-mute">
+        <div className="text-center text-foot text-mute">
           Tiếp theo: {nextName}
         </div>
       )}
@@ -646,50 +582,138 @@ function EntryView({
   );
 }
 
-/** Ô số to có nút − + hai bên; bấm vào số để gõ. */
-function BigNumber({
-  label,
-  value,
-  onChange,
-  onStep,
-  done,
+/** Bảng set: mỗi set 1 hàng (số set · kg · rep · tick). Hàng đang làm nổi bật, có nút − + để chỉnh nhanh;
+ *  hàng khác bấm vào số để gõ. Tick xong → tự bật đồng hồ nghỉ. */
+function SetTable({
+  sets,
+  current,
+  showWeight,
+  weightLabel,
+  repLabel,
+  onWeight,
+  onReps,
+  onBump,
+  onToggle,
+  onAdd,
+  onRemove,
 }: {
-  label: string;
-  value?: number;
-  onChange: (v?: number) => void;
-  onStep: (d: number) => void;
-  done: boolean;
+  sets: SetLog[];
+  current: number;
+  showWeight: boolean;
+  weightLabel: string;
+  repLabel: string;
+  onWeight: (x: SetLog, v?: number) => void;
+  onReps: (x: SetLog, v?: number) => void;
+  onBump: (x: SetLog, k: "weight" | "reps", d: number) => void;
+  onToggle: (x: SetLog) => void;
+  onAdd: () => void;
+  onRemove: () => void;
 }) {
-  return (
-    <div
-      className={cx(
-        "rounded-3xl px-3 pt-2 pb-3",
-        done ? "bg-accent-soft" : "bg-card",
-      )}
-    >
-      <div className="text-center text-[11px] font-bold tracking-wider text-mute">
-        {label}
-      </div>
-      <div className="flex items-center gap-2">
+  const cols = showWeight
+    ? "grid-cols-[26px_minmax(0,1fr)_minmax(0,1fr)_44px]"
+    : "grid-cols-[26px_minmax(0,1fr)_44px]";
+  const cell = (x: SetLog, k: "weight" | "reps", active: boolean) => {
+    const v = k === "weight" ? x.weight : x.reps;
+    const set = k === "weight" ? onWeight : onReps;
+    if (!active)
+      return (
+        <NumInput
+          value={v}
+          placeholder="–"
+          onChange={(nv) => set(x, nv)}
+          className={cx(
+            "h-11 bg-transparent text-head font-semibold",
+            x.done ? "text-sub" : "text-ink",
+          )}
+        />
+      );
+    return (
+      <div className="flex h-11 items-center rounded-xl bg-bg">
         <button
-          onClick={() => onStep(-1)}
-          className="grid size-14 shrink-0 place-items-center rounded-full bg-card2 text-ink active:scale-95"
-          aria-label={`Giảm ${label}`}
+          onClick={() => onBump(x, k, -1)}
+          className="grid h-11 w-9 shrink-0 place-items-center text-ink active:scale-90"
+          aria-label={k === "weight" ? "Bớt kg" : "Bớt rep"}
         >
-          <Minus size={24} />
+          <Minus size={18} />
         </button>
         <NumInput
-          value={value}
+          value={v}
           placeholder="–"
-          onChange={onChange}
-          className="h-16 min-w-0 flex-1 border-transparent bg-transparent text-5xl font-extrabold"
+          onChange={(nv) => set(x, nv)}
+          className="h-11 min-w-0 flex-1 bg-transparent px-0 text-title3 font-bold"
         />
         <button
-          onClick={() => onStep(1)}
-          className="grid size-14 shrink-0 place-items-center rounded-full bg-card2 text-ink active:scale-95"
-          aria-label={`Tăng ${label}`}
+          onClick={() => onBump(x, k, 1)}
+          className="grid h-11 w-9 shrink-0 place-items-center text-ink active:scale-90"
+          aria-label={k === "weight" ? "Thêm kg" : "Thêm rep"}
         >
-          <Plus size={24} />
+          <Plus size={18} />
+        </button>
+      </div>
+    );
+  };
+  return (
+    <div className="rounded-2xl bg-card px-2.5 pt-2.5 pb-1.5">
+      <div className={cx("grid items-center gap-2 px-1.5 pb-1 text-center text-foot text-sub", cols)}>
+        <span>Set</span>
+        {showWeight && <span>{weightLabel}</span>}
+        <span>{repLabel}</span>
+        <span />
+      </div>
+      <div className="space-y-1">
+        {sets.map((x, i) => {
+          const active = i === current;
+          return (
+            <div
+              key={x.id}
+              className={cx(
+                "grid items-center gap-2 rounded-xl px-1.5 py-1 tnum",
+                cols,
+                active && "bg-card2",
+              )}
+            >
+              <span
+                className={cx(
+                  "text-center text-body font-bold",
+                  x.done ? "text-accent" : active ? "text-ink" : "text-sub",
+                )}
+              >
+                {x.warmup ? "K" : i + 1}
+              </span>
+              {showWeight && cell(x, "weight", active)}
+              {cell(x, "reps", active)}
+              <button
+                onClick={() => onToggle(x)}
+                className="grid size-11 place-items-center active:scale-90"
+                aria-label={x.done ? `Bỏ tick set ${i + 1}` : `Xong set ${i + 1}`}
+              >
+                <span
+                  className={cx(
+                    "grid size-[30px] place-items-center rounded-full",
+                    x.done
+                      ? "bg-accent text-on-accent"
+                      : active
+                        ? "shadow-[inset_0_0_0_2px_var(--accent)]"
+                        : "shadow-[inset_0_0_0_1.8px_var(--mute)]",
+                  )}
+                >
+                  {x.done && <Check size={17} strokeWidth={3} />}
+                </span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-1 flex justify-center gap-1">
+        <button
+          onClick={onRemove}
+          disabled={!sets.length}
+          className="h-11 rounded-full px-4 text-body font-medium text-sub disabled:opacity-40"
+        >
+          − Bớt set
+        </button>
+        <button onClick={onAdd} className="h-11 rounded-full px-4 text-body font-semibold text-accent">
+          + Thêm set
         </button>
       </div>
     </div>
@@ -724,27 +748,27 @@ function RestCard({ next }: { next?: string }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-card2 p-2.5">
       <Ring value={left / total} size={52} stroke={5}>
-        <span className="text-xs font-bold tnum">{formatClock(left)}</span>
+        <span className="text-foot font-bold tnum">{formatClock(left)}</span>
       </Ring>
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-semibold">Nghỉ</div>
-        {next && <div className="truncate text-xs text-mute">{next}</div>}
+        <div className="text-foot font-semibold">Nghỉ</div>
+        {next && <div className="truncate text-foot text-mute">{next}</div>}
       </div>
       <button
         onClick={() => startRest(Math.max(1, left - 15))}
-        className="h-9 rounded-full bg-bg px-3 text-xs font-semibold text-sub"
+        className="h-9 rounded-full bg-bg px-3 text-foot font-semibold text-sub"
       >
         −15s
       </button>
       <button
         onClick={() => startRest(left + 30)}
-        className="h-9 rounded-full bg-bg px-3 text-xs font-semibold text-sub"
+        className="h-9 rounded-full bg-bg px-3 text-foot font-semibold text-sub"
       >
         +30s
       </button>
       <button
         onClick={stop}
-        className="h-9 rounded-full bg-bg px-3 text-xs font-semibold text-sub"
+        className="h-9 rounded-full bg-bg px-3 text-foot font-semibold text-sub"
       >
         Bỏ
       </button>
@@ -798,17 +822,17 @@ function FinishSheet({
       <div className="space-y-4">
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <label className="block">
-            <span className="mb-1 block text-[11px] text-mute">Tên buổi</span>
+            <span className="mb-1 block text-foot text-mute">Tên buổi</span>
             <input
               value={session.title}
               onChange={(e) =>
                 s.updateSession(session.id, { title: e.target.value })
               }
-              className="h-11 w-full rounded-xl border border-line bg-bg px-3 outline-none focus:border-accent"
+              className="h-11 w-full rounded-xl bg-bg px-3 outline-none focus:ring-2 focus:ring-accent"
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[11px] text-mute">Ngày</span>
+            <span className="mb-1 block text-foot text-mute">Ngày</span>
             <input
               type="date"
               value={session.date}
@@ -816,7 +840,7 @@ function FinishSheet({
                 e.target.value &&
                 s.updateSession(session.id, { date: e.target.value })
               }
-              className="h-11 rounded-xl border border-line bg-bg px-2 text-sm outline-none focus:border-accent"
+              className="h-11 rounded-xl bg-bg px-2 text-foot outline-none focus:ring-2 focus:ring-accent"
             />
           </label>
         </div>
@@ -832,7 +856,7 @@ function FinishSheet({
           />
         </div>
         {prs.length > 0 && (
-          <div className="rounded-xl bg-accent-soft p-3 text-sm text-accent">
+          <div className="rounded-xl bg-accent-soft p-3 text-foot text-accent">
             <div className="mb-1 flex items-center gap-1.5 font-semibold">
               <Trophy size={16} /> Kỷ lục mới
             </div>
@@ -857,11 +881,11 @@ function FinishSheet({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={2}
-            className="w-full rounded-xl border border-line bg-bg p-3 outline-none focus:border-accent"
+            className="w-full rounded-xl bg-bg p-3 outline-none focus:ring-2 focus:ring-accent"
             placeholder="Máy bận, ngủ ít, cảm giác vai…"
           />
         </div>
-        <p className="text-xs text-mute">
+        <p className="text-foot text-mute">
           Set chưa tick sẽ không được lưu. {formatDay(session.date)}
         </p>
         <Button
@@ -896,7 +920,7 @@ function FinishSheet({
 function Stat({ k, v }: { k: string; v: string }) {
   return (
     <div className="rounded-xl bg-card2 p-2">
-      <div className="text-[11px] text-mute">{k}</div>
+      <div className="text-foot text-mute">{k}</div>
       <div className="mt-0.5 font-semibold tnum">{v}</div>
     </div>
   );

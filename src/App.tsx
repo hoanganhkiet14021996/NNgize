@@ -51,7 +51,7 @@ export default function App() {
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur">
         <div className="mx-auto grid max-w-xl grid-cols-3">
           {TABS.map(({ id, label, Icon }) => (
-            <button key={id} onClick={() => go(id)} className={cx('flex flex-col items-center gap-1 pt-2.5 pb-1.5 text-[13px]', tab === id ? 'font-bold text-accent' : 'font-medium text-sub')}>
+            <button key={id} onClick={() => go(id)} className={cx('flex flex-col items-center gap-1 pt-2.5 pb-1.5 text-foot', tab === id ? 'font-bold text-accent' : 'font-medium text-sub')}>
               <Icon size={24} strokeWidth={tab === id ? 2.4 : 1.8} />
               {label}
             </button>
