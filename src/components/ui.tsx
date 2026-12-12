@@ -139,8 +139,8 @@ export function Scale({ value, onChange, from, to, labels }: { value?: number; o
   )
 }
 
-/** Thanh chọn kiểu iPhone (đổi cách xem cùng 1 nội dung): rãnh xám, ô đang chọn = viên sáng hơn + chữ đậm.
- *  Dùng cho MỌI lựa chọn 2–4 ô ngang hàng trong app (không tô vàng: vàng chỉ dành cho nút chính). */
+/** Thanh chọn (đổi cách xem cùng 1 nội dung): rãnh xám bo tròn, ô đang chọn = viên VÀNG đặc chữ tối (kiểu A Nam chọn).
+ *  Dùng cho MỌI lựa chọn 2–4 ô ngang hàng trong app. Màu ở biến --seg-* (index.css). */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -154,7 +154,7 @@ export function Segmented<T extends string>({
 }) {
   return (
     <div
-      className={cx('grid rounded-[10px] bg-seg-track p-0.5', className)}
+      className={cx('grid rounded-full bg-seg-track p-1', className)}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       {options.map(([k, l]) => (
@@ -163,8 +163,8 @@ export function Segmented<T extends string>({
           onClick={() => onChange(k)}
           aria-pressed={value === k}
           className={cx(
-            'h-9 truncate rounded-lg px-1 text-body transition',
-            value === k ? 'bg-seg-on font-semibold text-seg-on-ink shadow-[0_2px_6px_rgba(0,0,0,.22)]' : 'text-sub',
+            'h-9 truncate rounded-full px-1 text-body transition',
+            value === k ? 'bg-seg-on font-semibold text-seg-on-ink shadow-sm' : 'text-sub',
           )}
         >
           {l}

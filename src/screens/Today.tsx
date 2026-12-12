@@ -1,4 +1,4 @@
-import { Check, HardDriveDownload, Pencil, Play, Settings2, X } from "lucide-react";
+import { Check, HardDriveDownload, Pencil, Play, X } from "lucide-react";
 import { AppLogo, TYPE_BLOCK, TYPE_ICON, TYPE_INK, TypeBadge, type IconProps } from "../components/icons";
 import { useMemo, useState, type ReactElement } from "react";
 import { DayEditSheet } from "../components/DayEditSheet";
@@ -151,13 +151,6 @@ export function Today({
             )}
           </div>
         </div>
-        <button
-          onClick={openSettings}
-          className="grid size-11 place-items-center rounded-full bg-card text-sub"
-          aria-label="Cài đặt"
-        >
-          <Settings2 size={20} />
-        </button>
       </header>
 
       <WeekStrip onOpen={setDaySheet} />

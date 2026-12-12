@@ -31,10 +31,10 @@
   --hero: #111114;
   --pr: #ffd75e;
   --pr-soft: rgba(242, 199, 92, 0.16);
-  /* Thanh chọn (segmented) kiểu iOS: rãnh xám + viên sáng hơn; vàng chỉ dành cho nút chính */
-  --seg-track: rgba(118, 118, 128, 0.24);
-  --seg-on: #636366;
-  --seg-on-ink: #ffffff;
+  /* Ô / thanh chọn: Nam chọn kiểu A (12/12) = ô đang chọn VÀNG đặc, chữ tối, rãnh xám */
+  --seg-track: var(--line);
+  --seg-on: var(--accent);
+  --seg-on-ink: var(--on-accent);
   color-scheme: dark;
 }
 
@@ -63,9 +63,9 @@
   --hero: #1c1a16;
   --pr: #c98a0b;
   --pr-soft: #f6e7c4;
-  --seg-track: rgba(118, 118, 128, 0.12);
-  --seg-on: #ffffff;
-  --seg-on-ink: #18181b;
+  --seg-track: var(--line);
+  --seg-on: var(--accent);
+  --seg-on-ink: var(--on-accent);
   color-scheme: light;
 }
 

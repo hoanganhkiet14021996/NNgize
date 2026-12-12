@@ -14,6 +14,26 @@ export function SettingsSheet({
   open: boolean;
   onClose: () => void;
 }) {
+  return (
+    <Sheet open={open} onClose={onClose} title="Cài đặt & dữ liệu">
+      <SettingsBody />
+    </Sheet>
+  );
+}
+
+/** Tab Cài đặt (thanh tab dưới): cùng nội dung với SettingsSheet, đặt trong thẻ. */
+export function SettingsPage() {
+  return (
+    <div className="space-y-4">
+      <h1 className="text-title1 leading-none font-bold tracking-[-0.028em]">Cài đặt</h1>
+      <div className="rounded-2xl bg-card p-4">
+        <SettingsBody />
+      </div>
+    </div>
+  );
+}
+
+function SettingsBody() {
   const s = useStore();
   const [weeks, setWeeks] = useState(4);
   const [msg, setMsg] = useState("");
@@ -35,7 +55,6 @@ export function SettingsSheet({
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Cài đặt & dữ liệu">
       <div className="space-y-5">
         <AccountCard />
         <div>
@@ -235,7 +254,6 @@ export function SettingsSheet({
           <div className="text-foot font-bold">NNgize</div>
         </div>
       </div>
-    </Sheet>
   );
 }
 

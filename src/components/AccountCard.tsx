@@ -90,7 +90,7 @@ function LoginForm() {
           Đăng nhập cùng tài khoản với NomNam. Các buổi đã tập sẽ hiện trên mọi máy.
         </p>
       </div>
-      <div className="grid grid-cols-2 rounded-[10px] bg-seg-track p-0.5 text-body">
+      <div className="grid grid-cols-2 rounded-full bg-seg-track p-1 text-body">
         {(
           [
             ["login", "Đăng nhập"],
@@ -100,7 +100,7 @@ function LoginForm() {
           <button
             key={v}
             onClick={() => setMode(v)}
-            className={cx("h-9 rounded-lg", mode === v ? "bg-seg-on font-semibold text-seg-on-ink shadow-sm" : "text-sub")}
+            className={cx("h-9 rounded-full", mode === v ? "bg-seg-on font-semibold text-seg-on-ink shadow-sm" : "text-sub")}
           >
             {t}
           </button>

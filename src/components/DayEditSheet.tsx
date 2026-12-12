@@ -38,7 +38,7 @@ export function DayEditSheet({
   return (
     <Sheet open onClose={onClose} title={`Sửa buổi · ${formatDay(date)}`}>
       <div className="space-y-4">
-        <div className="grid grid-cols-2 rounded-[10px] bg-seg-track p-0.5 text-body">
+        <div className="grid grid-cols-2 rounded-full bg-seg-track p-1 text-body">
           {(
             [
               ["once", `Chỉ ngày ${formatShort(date)}`],
@@ -49,7 +49,7 @@ export function DayEditSheet({
               key={v}
               onClick={() => setMode(v)}
               className={cx(
-                "h-9 truncate rounded-lg px-1",
+                "h-9 truncate rounded-full px-1",
                 mode === v ? "bg-seg-on font-semibold text-seg-on-ink shadow-sm" : "text-sub",
               )}
             >
