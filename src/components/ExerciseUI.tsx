@@ -2,6 +2,8 @@ import { Box, Search } from 'lucide-react'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { EXERCISES, MUSCLE_LABEL } from '../data/exercises'
 import { animUrl } from '../data/models'
+import { hasFigure } from '../lib/figure2d'
+import ExerciseFigure from './ExerciseFigure'
 import { useStore } from '../store'
 import type { Exercise, Muscle } from '../types'
 import { Button, Chip, Label, Sheet } from './ui'
@@ -84,14 +86,16 @@ export function ExercisePicker({ open, onClose, onPick, title = 'Chọn bài' }:
   )
 }
 
-/** Thông tin bài: nhóm cơ, mẹo kỹ thuật, chỗ cho mô hình 3D (Phase 3D). */
+/** Thông tin bài: hình minh hoạ (người 2D nếu có, không thì 3D), nhóm cơ, mẹo kỹ thuật. */
 export function ExerciseInfo({ ex, open, onClose }: { ex?: Exercise; open: boolean; onClose: () => void }) {
   if (!ex) return null
   const url = animUrl(ex.id)
   return (
     <Sheet open={open} onClose={onClose} title={ex.name}>
       <div className="space-y-4">
-        {url && open ? (
+        {hasFigure(ex.id) ? (
+          open && <ExerciseFigure exId={ex.id} />
+        ) : url && open ? (
           <Suspense fallback={<div className="grid aspect-[4/5] place-items-center rounded-2xl bg-[#1b1e1d] text-sm text-mute">Đang tải 3D…</div>}>
             <ExerciseModel url={url} ex={ex} />
           </Suspense>
