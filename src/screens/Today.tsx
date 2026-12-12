@@ -1,5 +1,5 @@
 import { Check, Pencil, Play, Settings2 } from "lucide-react";
-import { emojiIcon, TYPE_EMOJI, type IconProps } from "../components/icons";
+import { AppLogo, emojiIcon, TYPE_EMOJI, type IconProps } from "../components/icons";
 import { useMemo, useState, type ReactElement } from "react";
 import { DayEditSheet } from "../components/DayEditSheet";
 import { DaySheet } from "./Calendar";
@@ -137,6 +137,10 @@ export function Today({
     <div className="space-y-5">
       <header className="flex items-start justify-between gap-3">
         <div>
+          <div className="mb-2.5 flex items-center gap-2 text-[14px] font-extrabold tracking-tight text-sub">
+            <AppLogo size={24} />
+            NNgize
+          </div>
           <h1 className="text-[27px] leading-none font-extrabold tracking-tight">
             {WEEKDAY_LONG[weekdayOf(today)]}
           </h1>

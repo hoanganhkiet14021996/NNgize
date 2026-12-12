@@ -1,4 +1,5 @@
 import { Plus, Trophy } from "lucide-react";
+import { AppLogo } from "../components/icons";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   Area,
@@ -63,7 +64,8 @@ export function Progress() {
 
   return (
     <div className="space-y-5">
-      <header className="text-[27px] leading-tight font-extrabold tracking-tight">
+      <header className="flex items-center gap-2.5 text-[27px] leading-tight font-extrabold tracking-tight">
+        <AppLogo size={30} />
         Tiến bộ
       </header>
 

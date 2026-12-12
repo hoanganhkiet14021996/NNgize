@@ -5,6 +5,7 @@ import { buildReport } from "../lib/report";
 import { useStore } from "../store";
 import { AccountCard } from "./AccountCard";
 import { Button, ConfirmButton, Label, Sheet, cx } from "./ui";
+import { AppLogo } from "./icons";
 
 export function SettingsSheet({
   open,
@@ -229,6 +230,10 @@ export function SettingsSheet({
             {msg}
           </div>
         )}
+        <div className="flex flex-col items-center gap-1.5 pt-4 pb-2 text-sub">
+          <AppLogo size={44} />
+          <div className="text-[13px] font-bold">NNgize</div>
+        </div>
       </div>
     </Sheet>
   );
