@@ -79,6 +79,45 @@ Pace Heart Rate Power Cadence
     expect(r.splits?.[8]).toMatchObject({ sec: 22, paceSec: 1118 })
     expect(missingSplits(s.splits?.filter((x) => x.n !== 5))).toEqual([5])
   })
+  it('ảnh Splits thật của Strava (half 22/11): sót dấu hai chấm, dòng cuối 0.9', () => {
+    const raw = `23:33 49 HR
+Km Pace Elev HR
+1 550 0 145
+2 530 0 163
+3 5:37 1 166
+4 528 0 168
+5 536 -1 171
+6 5:38 0 173
+7 557 0 172
+8 616 0 169
+9 552 0 174
+10 6:31 0 172
+11 6:00 0 172
+12 6:00 0 174
+13 645 0 172
+14 555 0 174
+15 647 0 173
+16 616 0 176
+17 544 0 177
+18 632 0 175
+19 7:06 0 172
+20 711 0 173
+09 545 0 181
+Pace
+4:00
+5:00`
+    const s = mergeShots([parseRunShot(raw, '2026-12-15'), parseRunShot(raw.replace('09 545', '0.9 5:45'), '2026-12-15')])
+    expect(s.splits).toHaveLength(21)
+    expect(s.splits?.at(-1)).toEqual({ n: 21, sec: 311, paceSec: 345, hr: 181 })
+    expect(s.sec).toBeUndefined()
+    // Buổi trống: cộng từng km ra đúng ~2:07:40
+    const r = applyShot({ kind: 'long' }, s)
+    expect(r.km).toBe(20.9)
+    expect(Math.abs(r.sec! - 7660)).toBeLessThan(5)
+    expect(r.hr).toBe(171)
+    // Đã nhập 21.1 km: giữ số của người dùng
+    expect(applyShot({ km: 21.1, minutes: 128, sec: 7660, paceSec: 363 }, s)).toMatchObject({ km: 21.1, sec: 7660, paceSec: 363 })
+  })
   it('ảnh thiếu số nào thì giữ số đã nhập', () => {
     expect(applyShot({ kind: 'easy', hr: 140 }, { km: 5, sec: 1830 })).toMatchObject({ kind: 'easy', hr: 140, km: 5, minutes: 31, sec: 1830 })
   })

@@ -31,9 +31,10 @@ export function RunFields({
     try {
       const { readRunShots } = await import("../lib/ocr");
       const shot = await readRunShots(files);
-      onChange(applyShot(run, sport ? { ...shot, paceSec: undefined, splits: undefined } : shot));
+      const next = applyShot(run, sport ? { ...shot, paceSec: undefined, splits: undefined } : shot);
+      onChange(next);
       setPace(undefined);
-      setMsg(describe(shot, run, date, sport));
+      setMsg(describe(shot, next, date, sport));
     } catch {
       setMsg({ ok: false, text: "Không đọc được ảnh. Kiểm tra mạng (lần đầu cần tải 7 MB) rồi thử lại." });
     } finally {
