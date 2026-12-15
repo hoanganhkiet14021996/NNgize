@@ -54,6 +54,7 @@ import {
   type HistoryPoint,
 } from "../lib/training";
 import { useStore } from "../store";
+import { RunPasteSheet } from "../components/RunPasteSheet";
 import { SessionEditSheet } from "../components/SessionEditSheet";
 import { runKindLabel } from "../data/runKinds";
 import type { BodyLog, Exercise, Session } from "../types";
@@ -581,10 +582,13 @@ function RunTab() {
 
   if (!data.some((w) => w.count))
     return (
-      <Empty>
-        Chưa có buổi chạy nào. Ghi buổi chạy ở tab Hôm nay (số phút, km nếu
-        có).
-      </Empty>
+      <div className="space-y-3">
+        <Empty>
+          Chưa có buổi chạy nào. Ghi buổi chạy ở tab Hôm nay (số phút, km nếu
+          có).
+        </Empty>
+        <PasteRuns />
+      </div>
     );
 
   const step = Math.ceil(data.length / 8);
@@ -651,7 +655,20 @@ function RunTab() {
       </div>
       <RunTrend />
       <RunList />
+      <PasteRuns />
     </div>
+  );
+}
+
+function PasteRuns() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button className="w-full" onClick={() => setOpen(true)}>
+        Dán từ Claude
+      </Button>
+      {open && <RunPasteSheet onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
