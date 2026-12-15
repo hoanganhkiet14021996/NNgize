@@ -139,6 +139,21 @@ export interface RunLog {
   km?: number
   /** giây / km */
   paceSec?: number
+  /** Thời gian chính xác (giây), có khi nhập từ ảnh; sửa `minutes` thì bỏ */
+  sec?: number
+  /** Nhịp tim trung bình */
+  hr?: number
+  /** Calo vận động (kcal) */
+  kcal?: number
+  splits?: RunSplit[]
+}
+
+/** 1 km trong buổi chạy (km cuối có thể lẻ → `sec` ngắn hơn `paceSec`) */
+export interface RunSplit {
+  n: number
+  sec: number
+  paceSec: number
+  hr?: number
 }
 
 export interface Session {

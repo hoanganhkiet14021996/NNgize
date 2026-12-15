@@ -1,5 +1,5 @@
 // Toàn bộ phép tính tập luyện (thuần, có test). Component không tự tính lại.
-import type { DayType, Exercise, Muscle, Plan, PlanDay, PlanItem, Session, SessionEntry, SetLog } from '../types'
+import type { DayType, Exercise, Muscle, Plan, PlanDay, PlanItem, Session, SessionEntry, SetLog, RunLog } from '../types'
 import { addDays, diffDays, formatShort, mondayOf, weekdayOf, WEEKDAY_LONG } from './date'
 
 // ── Chu kỳ & deload ─────────────────────────────────────────────
@@ -674,4 +674,35 @@ export function sessionProgress(s: Session, find: (id: string) => Exercise | und
     pct: totalSets ? Math.round((doneSets / totalSets) * 100) : 0,
     minsLeft: Math.round(sec / 60),
   }
+}
+
+// ── Chạy: so với mục tiêu ───────────────────────────────────────
+
+/** Mục tiêu chạy theo lịch của ngày đó (chữ), nếu ngày đó có kế hoạch chạy. */
+export function runTargetOn(plan: Plan, date: string): string | undefined {
+  const day = planDayFor(plan, date)
+  if (!day) return undefined
+  return (day.run && runTargetFor(plan, day, date)) || day.extras?.find((x) => x.type === 'run')?.target || undefined
+}
+
+export interface RunCheck {
+  ok: boolean
+  text: string
+}
+
+/**
+ * So buổi chạy với mục tiêu: trần nhịp tim ("HR ≤ 150", "HR 120–150") và khoảng pace ("pace 6:45–7:15").
+ * Buổi có đoạn nhanh ("@ 5:40", "+ …") thì số trung bình cả buổi không nói lên gì → không chấm phần đó.
+ */
+export function checkRun(target: string | undefined, run: RunLog | undefined): RunCheck | undefined {
+  if (!target || !run || target.includes('@')) return undefined
+  const cap = Number(target.match(/HR\s*(?:≤|<=?)\s*(\d{2,3})/)?.[1] ?? target.match(/HR\s*\d{2,3}\s*[–-]\s*(\d{2,3})/)?.[1])
+  if (cap && run.hr && run.hr > cap) return { ok: false, text: `Nhịp tim cao hơn mức ${cap}` }
+  const p = target.includes('+') ? null : target.match(/pace\s*(\d+):(\d\d)\s*[–-]\s*(\d+):(\d\d)/)
+  if (p && run.paceSec) {
+    if (run.paceSec < Number(p[1]) * 60 + Number(p[2]) - 5) return { ok: false, text: 'Nhanh hơn mục tiêu' }
+    if (run.paceSec > Number(p[3]) * 60 + Number(p[4]) + 5) return { ok: false, text: 'Chậm hơn mục tiêu' }
+    return { ok: true, text: 'Đúng mục tiêu' }
+  }
+  return cap && run.hr ? { ok: true, text: 'Đúng mức nhịp tim' } : undefined
 }

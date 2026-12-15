@@ -27,6 +27,7 @@ import {
   WEEKDAY_LONG,
   weekdayOf,
   diffDays,
+  formatClock,
   formatShort,
   mondayOf,
   todayKey,
@@ -36,6 +37,7 @@ import {
   MOVE_GROUPS,
   MUSCLE_GROUPS,
   bmi,
+  checkRun,
   exerciseHistory,
   exerciseTrend,
   groupSets,
@@ -43,6 +45,7 @@ import {
   moveGroup,
   progressMetric,
   records,
+  runTargetOn,
   sessionRecords,
   suggest,
   weeklyConsistency,
@@ -51,7 +54,9 @@ import {
   type HistoryPoint,
 } from "../lib/training";
 import { useStore } from "../store";
-import type { BodyLog, Exercise } from "../types";
+import { SessionEditSheet } from "../components/SessionEditSheet";
+import { runKindLabel } from "../data/runKinds";
+import type { BodyLog, Exercise, Session } from "../types";
 
 type Tab = "all" | "ta" | "chay" | "body";
 
@@ -644,6 +649,135 @@ function RunTab() {
         />
         <Kpi label="Số buổi" value={runs} note={`${data.length} tuần`} />
       </div>
+      <RunTrend />
+      <RunList />
+    </div>
+  );
+}
+
+const savedRuns = (sessions: Session[]) =>
+  sessions
+    .filter((s) => s.type === "run" && (s.status === "done" || s.status === "partial"))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+/** Pace / nhịp tim 8 buổi chạy gần nhất. Pace: càng cao = càng nhanh. */
+function RunTrend() {
+  const sessions = useStore((s) => s.sessions);
+  const [by, setBy] = useState<"pace" | "hr">("pace");
+  const data = savedRuns(sessions)
+    .map((s) => ({ d: formatShort(s.date), v: by === "pace" ? s.run?.paceSec : s.run?.hr }))
+    .filter((x): x is { d: string; v: number } => !!x.v)
+    .slice(-8);
+  const show = (v: number) => (by === "pace" ? formatClock(v) : String(v));
+  return (
+    <div className="rounded-2xl bg-card p-4">
+      <Segmented
+        value={by}
+        onChange={setBy}
+        options={[
+          ["pace", "Pace"],
+          ["hr", "Nhịp tim"],
+        ]}
+      />
+      {data.length < 2 ? (
+        <div className="py-6 text-center text-callout text-sub">
+          Cần ít nhất 2 buổi có {by === "pace" ? "pace" : "nhịp tim"} để vẽ biểu đồ.
+        </div>
+      ) : (
+        <>
+          <div className="mt-3 h-44">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={data} margin={{ left: 18, right: 18, top: 24, bottom: 4 }}>
+                <XAxis
+                  dataKey="d"
+                  tick={{ fill: "var(--sub)", fontSize: 13 }}
+                  axisLine={false}
+                  tickLine={false}
+                  interval="preserveStartEnd"
+                />
+                <YAxis hide reversed={by === "pace"} domain={["dataMin - 5", "dataMax + 5"]} />
+                <Area
+                  type="monotone"
+                  dataKey="v"
+                  fill="none"
+                  stroke="var(--run)"
+                  strokeWidth={2.5}
+                  isAnimationActive={false}
+                  dot={{ r: 3.5, fill: "var(--run)", fillOpacity: 1, stroke: "var(--card)", strokeWidth: 1.5 }}
+                >
+                  <LabelList
+                    dataKey="v"
+                    position="top"
+                    offset={9}
+                    formatter={(v) => show(Number(v))}
+                    style={{ fill: "var(--ink)", fontSize: 13, fontWeight: 700 }}
+                  />
+                </Area>
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+          {by === "pace" && (
+            <div className="text-center text-foot text-sub">Điểm càng cao là chạy càng nhanh</div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Các buổi chạy gần nhất: pace, nhịp tim, so với mục tiêu theo lịch. Bấm để xem từng km / sửa. */
+function RunList() {
+  const sessions = useStore((s) => s.sessions);
+  const plan = useStore((s) => s.plan);
+  const [n, setN] = useState(8);
+  const [edit, setEdit] = useState<string>();
+  const list = savedRuns(sessions).reverse();
+  return (
+    <div className="rounded-2xl bg-card px-4 pt-4 pb-1">
+      <div className="text-title3 font-bold">Các buổi chạy</div>
+      <div className="divide-y divide-line">
+        {list.slice(0, n).map((s) => {
+          const c = checkRun(runTargetOn(plan, s.date), s.run);
+          const kind = runKindLabel(s.run?.kind);
+          return (
+            <button
+              key={s.id}
+              onClick={() => setEdit(s.id)}
+              className="flex w-full items-center gap-3 py-3 text-left active:opacity-70"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-body font-semibold">
+                  {formatShort(s.date)} {kind ?? s.title}
+                </div>
+                <div className={cx("text-callout", c && !c.ok ? "font-semibold text-bad" : "text-sub")}>
+                  {c?.text ??
+                    (s.run?.km || s.run?.minutes
+                      ? `${s.run.minutes ? `${fmtNum(s.run.minutes, 0)} phút` : ""}`
+                      : "Chưa có số liệu")}
+                </div>
+              </div>
+              <RunNum v={s.run?.km && fmtNum(s.run.km)} unit="km" />
+              <RunNum v={s.run?.paceSec && formatClock(s.run.paceSec)} unit="/km" />
+              <RunNum v={s.run?.hr} unit="bpm" />
+            </button>
+          );
+        })}
+      </div>
+      {list.length > n && (
+        <Button variant="ghost" className="w-full" onClick={() => setN(n + 12)}>
+          Xem thêm
+        </Button>
+      )}
+      {edit && <SessionEditSheet id={edit} onClose={() => setEdit(undefined)} openWorkout={() => {}} />}
+    </div>
+  );
+}
+
+function RunNum({ v, unit }: { v?: string | number; unit: string }) {
+  return (
+    <div className="w-11 shrink-0 text-center leading-tight">
+      <div className={cx("num text-head", !v && "text-mute")}>{v || "–"}</div>
+      <div className="text-foot text-sub">{unit}</div>
     </div>
   );
 }

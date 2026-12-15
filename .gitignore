@@ -11,3 +11,5 @@ private/
 PLAN.md
 ROADMAP.md
 __pycache__/
+# Chép từ node_modules lúc dev/build
+public/ocr/

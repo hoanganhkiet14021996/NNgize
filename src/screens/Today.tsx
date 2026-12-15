@@ -675,7 +675,8 @@ function sessionSummary(s: Session): string {
   const kind = s.run?.kind ? runKindLabel(s.run.kind) : undefined;
   if (kind) parts.push(kind);
   if (s.run?.km) parts.push(`${fmtNum(s.run.km)} km`);
-  if (s.run?.minutes) parts.push(`${s.run.minutes} phút`);
+  if (s.run?.minutes) parts.push(`${fmtNum(s.run.minutes, 0)} phút`);
+  if (s.run?.hr) parts.push(`tim ${s.run.hr}`);
   if (s.startedAt && s.endedAt && s.type === "strength")
     parts.push(formatDuration(s.endedAt - s.startedAt));
   if (sets) parts.push(`${sets} set`);

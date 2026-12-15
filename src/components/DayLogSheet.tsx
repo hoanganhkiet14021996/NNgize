@@ -1,11 +1,12 @@
 import { Check } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { formatDay, formatPace, parsePace } from "../lib/date";
+import { useState } from "react";
+import { formatDay } from "../lib/date";
 import { runTargetFor } from "../lib/training";
 import { useStore } from "../store";
-import type { PlanDay, RunKind, SessionStatus } from "../types";
+import type { PlanDay, RunLog, SessionStatus } from "../types";
+import { RunFields } from "./RunFields";
 import { RunKindPicker } from "./RunKind";
-import { Button, Label, NumInput, Scale, Sheet, cx } from "./ui";
+import { Button, Label, Scale, Sheet, cx } from "./ui";
 
 /** Ghi nhanh ngày chạy / đá banh / nghỉ: Hoàn thành · Rút ngắn · Bỏ + vài số tuỳ chọn. */
 export function DayLogSheet({
@@ -23,11 +24,12 @@ export function DayLogSheet({
   const logDay = useStore((s) => s.logDay);
   const ex = useStore((s) => s.ex);
   const isRun = day?.type === "run";
+  const isSport = day?.type === "sport";
   const [status, setStatus] = useState<SessionStatus>("done");
-  const [minutes, setMinutes] = useState<number | undefined>(day?.run?.minutes);
-  const [km, setKm] = useState<number | undefined>();
-  const [kind, setKind] = useState<RunKind | undefined>(day?.run?.kind);
-  const [pace, setPace] = useState("");
+  const [run, setRun] = useState<RunLog>({
+    minutes: day?.run?.minutes,
+    kind: isRun ? day?.run?.kind : undefined,
+  });
   const [feel, setFeel] = useState<number>();
   const [note, setNote] = useState("");
   const [title, setTitle] = useState(day?.title ?? "Chạy");
@@ -40,10 +42,6 @@ export function DayLogSheet({
   ];
   const [checked, setChecked] = useState<string[]>([]);
 
-  const paceSec =
-    parsePace(pace) ??
-    (minutes && km ? Math.round((minutes * 60) / km) : undefined);
-
   const save = () => {
     logDay({
       date,
@@ -52,9 +50,7 @@ export function DayLogSheet({
       title: title.trim() || day?.title || "Chạy",
       status,
       run:
-        isRun && status !== "skipped"
-          ? { kind, minutes, km, paceSec }
-          : undefined,
+        (isRun || isSport) && status !== "skipped" ? run : undefined,
       checklistDone: checked.length ? checked : undefined,
       feel,
       note: note.trim() || undefined,
@@ -109,33 +105,18 @@ export function DayLogSheet({
           ))}
         </div>
 
-        {isRun && status !== "skipped" && (
+        {(isRun || isSport) && status !== "skipped" && (
           <div className="space-y-3">
-            <div>
-              <Label>Loại chạy</Label>
-              <RunKindPicker value={kind} onChange={setKind} />
-            </div>
-            <div>
-              <Label>Số liệu</Label>
-              <div className="grid grid-cols-3 gap-2">
-                <Field label="Km">
-                  <NumInput value={km} onChange={setKm} />
-                </Field>
-                <Field label="Phút">
-                  <NumInput value={minutes} onChange={setMinutes} />
-                </Field>
-                <Field label="Pace (5:30)">
-                  <input
-                    value={pace}
-                    onChange={(e) => setPace(e.target.value)}
-                    placeholder={
-                      paceSec ? formatPace(paceSec).replace("/km", "") : "–"
-                    }
-                    className="h-11 w-full rounded-xl bg-bg px-2 text-center tnum outline-none focus:ring-2 focus:ring-accent"
-                  />
-                </Field>
+            <RunFields run={run} onChange={setRun} date={date} sport={isSport} />
+            {isRun && (
+              <div>
+                <Label>Loại chạy</Label>
+                <RunKindPicker
+                  value={run.kind}
+                  onChange={(kind) => setRun({ ...run, kind })}
+                />
               </div>
-            </div>
+            )}
           </div>
         )}
 
@@ -210,16 +191,5 @@ export function DayLogSheet({
         </Button>
       </div>
     </Sheet>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-center text-foot text-mute">
-        {label}
-      </span>
-      {children}
-    </label>
   );
 }

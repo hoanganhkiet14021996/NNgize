@@ -3,7 +3,7 @@ import { findExercise } from '../data/exercises'
 import { samplePlan } from '../data/samplePlan'
 import type { Session } from '../types'
 import { mondayOf, parsePace } from './date'
-import { pickableDays, cycleWeek, deloadSets, e1rm, estimateMinutes, muscleLoad, exerciseHistory, isDeload, lastPerformance, planDayFor, dayActivities, matchActivities, records, sessionPRs, suggest, weekDays, weekSummary, exerciseSeries, periodSummary, monthStat, sessionProgress } from './training'
+import { checkRun, pickableDays, cycleWeek, deloadSets, e1rm, estimateMinutes, muscleLoad, exerciseHistory, isDeload, lastPerformance, planDayFor, dayActivities, matchActivities, records, sessionPRs, suggest, weekDays, weekSummary, exerciseSeries, periodSummary, monthStat, sessionProgress } from './training'
 
 const bench = findExercise('bench_press')!
 const pushup = findExercise('push_up')!
@@ -263,4 +263,18 @@ test('tiến độ buổi đang tập', () => {
   const p = sessionProgress(s, findExercise)
   expect([p.doneSets, p.totalSets, p.doneEx, p.totalEx, p.pct]).toEqual([3, 4, 1, 2, 75])
   expect(p.minsLeft).toBe(Math.round((40 + bench.rest) / 60))
+})
+
+describe('checkRun: so buổi chạy với mục tiêu', () => {
+  const easy = 'Sáng sớm · 10 km chậm, pace 6:45–7:15, HR ≤ 150, chưa tăng tốc'
+  it('nhịp tim và pace', () => {
+    expect(checkRun(easy, { hr: 156, paceSec: 410 })).toEqual({ ok: false, text: 'Nhịp tim cao hơn mức 150' })
+    expect(checkRun(easy, { hr: 148, paceSec: 380 })?.text).toBe('Nhanh hơn mục tiêu')
+    expect(checkRun(easy, { hr: 148, paceSec: 420 })?.ok).toBe(true)
+  })
+  it('có đoạn nhanh hoặc thiếu số → không chấm pace', () => {
+    expect(checkRun('8 km dễ, HR 120–150 + 2 km @ 6:00–6:10', { hr: 160, paceSec: 380 })).toBeUndefined()
+    expect(checkRun('10 km dễ, pace 6:45–7:15, HR 120–150 + 6 strides', { hr: 145, paceSec: 380 })?.text).toBe('Đúng mức nhịp tim')
+    expect(checkRun(easy, {})).toBeUndefined()
+  })
 })

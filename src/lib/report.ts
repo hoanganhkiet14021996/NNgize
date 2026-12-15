@@ -2,8 +2,9 @@
 import { MUSCLE_LABEL } from '../data/exercises'
 import { runKindLabel } from '../data/runKinds'
 import type { Exercise, Muscle, Plan, Session } from '../types'
-import { addDays, formatDay, formatPace, mondayOf, WEEKDAY_LONG, weekdayOf } from './date'
-import { cycleWeek, exerciseHistory, hasCycle, isDeload, records, weekDays, weekSummary, workingSets } from './training'
+import { RACE_GOAL } from '../data/racePlan'
+import { addDays, formatClock, formatDay, formatPace, mondayOf, WEEKDAY_LONG, weekdayOf } from './date'
+import { checkRun, cycleWeek, exerciseHistory, hasCycle, isDeload, records, runTargetOn, weekDays, weekSummary, workingSets } from './training'
 
 export function buildReport(plan: Plan, sessions: Session[], find: (id: string) => Exercise | undefined, today: string, weeks = 4): string {
   const L: string[] = []
@@ -18,6 +19,15 @@ export function buildReport(plan: Plan, sessions: Session[], find: (id: string) 
   }
   for (const n of plan.notes ?? []) L.push(`- Lưu ý: ${n}`)
   L.push('')
+
+  const racing = today <= RACE_GOAL.date
+  const upcoming = Object.keys(plan.overrides ?? {}).filter((d) => d > today && runTargetOn(plan, d)).sort()
+  if (racing) L.push('## Mục tiêu chạy', `- ${RACE_GOAL.text}`, '')
+  if (upcoming.length) {
+    L.push('## Lịch chạy sắp tới')
+    for (const d of upcoming) L.push(`- ${formatDay(d)}: ${runTargetOn(plan, d)}`)
+    L.push('')
+  }
 
   L.push('## Tổng theo tuần')
   for (let w = 0; w < weeks; w++) {
@@ -39,7 +49,12 @@ export function buildReport(plan: Plan, sessions: Session[], find: (id: string) 
     const st = s.status === 'skipped' ? 'BỎ' : s.status === 'partial' ? 'rút ngắn' : 'xong'
     const extra = [s.feel && `cảm giác ${s.feel}/5`].filter(Boolean).join(', ')
     L.push(`### ${formatDay(s.date)} — ${s.title} (${st}${extra ? `, ${extra}` : ''})`)
-    if (s.run && (s.run.minutes || s.run.km)) L.push(`- Chạy${s.run.kind ? ` (${runKindLabel(s.run.kind)})` : ''}: ${s.run.minutes ?? '?'}'${s.run.km ? `, ${s.run.km}km` : ''}${s.run.paceSec ? `, pace ${formatPace(s.run.paceSec)}` : ''}`)
+    if (s.run && (s.run.minutes || s.run.km)) L.push(`- Chạy${s.run.kind ? ` (${runKindLabel(s.run.kind)})` : ''}: ${s.run.minutes ?? '?'}'${s.run.km ? `, ${s.run.km}km` : ''}${s.run.paceSec ? `, pace ${formatPace(s.run.paceSec)}` : ''}${s.run.hr ? `, nhịp tim TB ${s.run.hr}` : ''}${s.run.kcal ? `, ${s.run.kcal} kcal` : ''}`)
+    if (s.type === 'run') {
+      if (s.run?.splits?.length) L.push(`- Từng km: ${s.run.splits.map((x) => `${x.n}) ${x.sec < x.paceSec * 0.95 ? `lẻ ${formatClock(x.sec)}, ` : ''}${formatClock(x.paceSec)}${x.hr ? ` tim ${x.hr}` : ''}`).join(' · ')}`)
+      const target = runTargetOn(plan, s.date)
+      if (target) L.push(`- Mục tiêu buổi này: ${target}${checkRun(target, s.run) ? ` → ${checkRun(target, s.run)!.text}` : ''}`)
+    }
     for (const e of s.entries) {
       const ex = find(e.exerciseId)
       const ws = workingSets(e.sets)
@@ -62,6 +77,6 @@ export function buildReport(plan: Plan, sessions: Session[], find: (id: string) 
   }
   L.push('')
   L.push('---')
-  L.push('Yêu cầu cho AI: đánh giá tiến bộ và độ đều đặn, bài nào nên tăng tạ / giữ / giảm tuần tới, có cần deload sớm không, khối lượng chạy có hợp lý với tập tạ không, lưu ý chấn thương háng.')
+  L.push('Yêu cầu cho AI: đánh giá tiến bộ và độ đều đặn, bài nào nên tăng tạ / giữ / giảm tuần tới, có cần deload sớm không, khối lượng chạy có hợp lý với tập tạ không, lưu ý chấn thương háng. Với chạy bộ: so pace và nhịp tim từng buổi với mục tiêu buổi đó, xem cùng nhịp tim thì pace có nhanh dần không, có đang đúng hướng tới mục tiêu race không, cần chỉnh gì ở các buổi sắp tới.')
   return L.join('\n')
 }

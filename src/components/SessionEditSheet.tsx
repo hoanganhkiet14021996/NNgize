@@ -1,10 +1,10 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { formatPace, parsePace } from "../lib/date";
 import { useStore } from "../store";
 import type { SessionStatus } from "../types";
 import { RunKindPicker } from "./RunKind";
-import { Button, ConfirmButton, Label, NumInput, Scale, Sheet, cx } from "./ui";
+import { RunFields } from "./RunFields";
+import { Button, ConfirmButton, Label, Scale, Sheet, cx } from "./ui";
 
 /** Sửa buổi đã lưu: tên, ngày, trạng thái, số liệu chạy, cảm giác, đau, ghi chú. Bài/set → mở lại buổi. */
 export function SessionEditSheet({
@@ -80,41 +80,13 @@ export function SessionEditSheet({
             onChange={(v) => patch({ run: { ...s.run, kind: v } })}
           />
         )}
-        {isRun && (
-          <div className="grid grid-cols-3 gap-2">
-            <label className="block">
-              <span className="mb-1 block text-center text-foot text-mute">
-                Phút
-              </span>
-              <NumInput
-                value={s.run?.minutes}
-                onChange={(v) => patch({ run: { ...s.run, minutes: v } })}
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-center text-foot text-mute">
-                Km
-              </span>
-              <NumInput
-                value={s.run?.km}
-                onChange={(v) => patch({ run: { ...s.run, km: v } })}
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-center text-foot text-mute">
-                Pace (5:30)
-              </span>
-              <input
-                defaultValue={
-                  s.run?.paceSec ? formatPace(s.run.paceSec).replace("/km", "") : ""
-                }
-                onBlur={(e) =>
-                  patch({ run: { ...s.run, paceSec: parsePace(e.target.value) } })
-                }
-                className="h-11 w-full rounded-xl bg-bg px-2 text-center tnum outline-none focus:ring-2 focus:ring-accent"
-              />
-            </label>
-          </div>
+        {isRun && s.status !== "skipped" && (
+          <RunFields
+            run={s.run ?? {}}
+            onChange={(run) => patch({ run })}
+            date={s.date}
+            sport={s.type === "sport"}
+          />
         )}
 
         {s.status !== "skipped" && (

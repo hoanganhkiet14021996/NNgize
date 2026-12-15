@@ -7,6 +7,8 @@ import { weekdayOf } from '../lib/date'
  * Công khai được: chỉ bài/set/rep/pace, không ghi chú sức khoẻ.
  */
 
+export const RACE_GOAL = { date: '2027-01-17', text: 'Half marathon (21.1 km) ngày 17/1/2027, mục tiêu dưới 2 tiếng (pace trung bình 5:41/km)' }
+
 let n = 0
 /** Bài: id, set, rep min, rep max, nghỉ (giây), ghi chú, nhóm */
 const r = (exerciseId: string, sets: number, repMin: number, repMax: number, rest?: number, note?: string, block?: string): PlanItem => {
