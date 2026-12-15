@@ -23,10 +23,9 @@ const HR_OK = (n: number) => n >= 50 && n <= 220
 
 /** "1  6'30"  148BPM 210W" / "1 06:30 6'30"/KM 148BPM" / "1 6:30 2 148" (Strava) */
 function parseSplit(line: string): RunSplit | undefined {
-  const m = line.match(/^\W*(\d{1,2})\s+(\d{1,2}\s*[:'].*)$/)
-  if (!m) return undefined
   // Đọc sót dấu phút: 637"KM → 6'37"KM
-  m[2] = m[2].replace(/(?<![\d:'])(\d)(\d{2})(?=\s*")/g, "$1'$2")
+  const m = line.replace(/(?<![\d:'])(\d{1,2})(\d{2})(?=\s*")/g, "$1'$2").match(/^\W*(\d{1,2})\s+(\d{1,2}\s*[:'].*)$/)
+  if (!m) return undefined
   const times = [...m[2].matchAll(/(\d{1,2})\s*[:']\s*(\d{2})(?!\d)/g)].map((t) => Number(t[1]) * 60 + Number(t[2]))
   if (!times.length) return undefined
   const pace = times.length > 1 ? times[1] : times[0]
@@ -69,6 +68,7 @@ export function parseRunShot(raw: string, today: string): RunShot {
   }
   const body = rest.join('\n')
   const out: RunShot = { date: parseDate(body, today) }
+  if (splits.length) out.splits = splits.sort((a, b) => a.n - b.n)
 
   const p =
     body.match(/(\d{1,2})\s*[:']\s*(\d{2})\s*["']*\s*\/\s*k?m/i) ??
@@ -94,6 +94,8 @@ export function parseRunShot(raw: string, today: string): RunShot {
   // Mất dấu chấm: "702KM" → 7.02
   if (km && !kms[0].dec && km > 60) km /= 100
   if (km && km >= 0.2 && km <= 100) out.km = km
+  // Ảnh chỉ có bảng từng km: giờ / nhịp tim còn lại là đồng hồ máy hoặc dòng đọc sót, không phải số cả buổi
+  if (splits.length && !out.km) return { date: out.date, splits: out.splits }
 
   const times = [...full, ...short]
   if (out.km && out.paceSec && times.length) {
@@ -109,8 +111,26 @@ export function parseRunShot(raw: string, today: string): RunShot {
   // Fitness ghi 2 số (vận động / tổng) → lấy vận động = số nhỏ hơn
   const cals = [...body.matchAll(/(\d{1,2},\d{3}|\d{2,4})\s*k?cal\b/gi)].map((m) => parseNum(m[1]) ?? 0).filter((n) => n >= 20 && n <= 6000)
   if (cals.length) out.kcal = Math.min(...cals)
-  if (splits.length) out.splits = splits.sort((a, b) => a.n - b.n)
   return out
+}
+
+/** Các km bị sót trong bảng từng km (vd đọc được 1–4, 6–9 → [5]). */
+export function missingSplits(splits: RunSplit[] = []): number[] {
+  const have = new Set(splits.map((s) => s.n))
+  return Array.from({ length: Math.max(0, ...have) }, (_, i) => i + 1).filter((n) => !have.has(n))
+}
+
+/** Km cuối thường lẻ (8.02 km → km 9 chỉ 20 m): ảnh chỉ ghi pace nên tự tính số giây thật. */
+function fixLast(splits: RunSplit[] | undefined, km?: number): RunSplit[] | undefined {
+  if (!splits?.length || !km) return splits
+  const part = km - Math.floor(km)
+  return splits.map((s) => (s.n === Math.floor(km) + 1 && s.sec === s.paceSec ? { ...s, sec: Math.max(1, Math.round(s.paceSec * part)) } : s))
+}
+
+/** Nhịp tim trung bình cả buổi tính từ từng km (km lâu hơn thì nặng hơn). Chỉ khi km nào cũng có. */
+function splitHr(splits: RunSplit[] | undefined, km?: number): number | undefined {
+  if (!splits?.length || !km || missingSplits(splits).length || splits.length < Math.floor(km) || splits.some((s) => !s.hr)) return undefined
+  return Math.round(splits.reduce((a, s) => a + s.hr! * s.sec, 0) / splits.reduce((a, s) => a + s.sec, 0))
 }
 
 /** Gộp nhiều ảnh của 1 buổi (ảnh tổng + ảnh từng km). */
@@ -138,14 +158,16 @@ export const shotMismatch = (s: RunShot) => !!(s.km && s.sec && s.paceSec && Mat
 
 /** Điền số từ ảnh vào buổi chạy; số nào ảnh không có thì giữ nguyên. */
 export function applyShot(run: RunLog, s: RunShot): RunLog {
+  const km = s.km ?? run.km
+  const splits = fixLast(s.splits ?? run.splits, km)
   return {
     ...run,
-    km: s.km ?? run.km,
+    km,
     minutes: s.sec ? Math.round(s.sec / 60) : run.minutes,
     sec: s.sec ?? run.sec,
     paceSec: s.paceSec ?? run.paceSec,
-    hr: s.hr ?? run.hr,
+    hr: s.hr ?? run.hr ?? splitHr(splits, km),
     kcal: s.kcal ?? run.kcal,
-    splits: s.splits ?? run.splits,
+    splits,
   }
 }

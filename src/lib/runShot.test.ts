@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyShot, mergeShots, parseRunShot, shotMismatch } from './runShot'
+import { applyShot, mergeShots, missingSplits, parseRunShot, shotMismatch } from './runShot'
 
 const fitness = `9:41
 Sat, Dec 12
@@ -55,6 +55,29 @@ describe('đọc ảnh buổi chạy', () => {
     expect(parseRunShot(`1002KM 1:07:30 6'44"/KM`, '2026-12-15').km).toBe(10.02)
     expect(shotMismatch({ km: 10, sec: 4050, paceSec: 404 })).toBe(false)
     expect(shotMismatch({ km: 16, sec: 4050, paceSec: 404 })).toBe(true)
+  })
+  it('ảnh Splits thật của Fitness: không lấy đồng hồ máy làm thời gian, không sót km 5', () => {
+    const s = parseRunShot(`20:24 :2!, 4G 0
+Splits X
+1 Kilometer
+
+Pace Heart Rate Power Cadence
+1 7'07"/KM 1298PM 159w 165sPM
+2 6'56"/KM 1418PM 161w 161sPm
+3 6'21"'/KM 148BPM 173w 148spPm
+4 5'22"/kKm 1678PM 209w 168sPM
+5 511" /km 172BPM 213w 169spPm
+6 5'30"/kKm 1738PM 210w 164sPMm
+7 5'08'"/km 1768PM 216w 169sPm
+8 15'20"/km 132BPM 72w 96sPM
+9 18'38"/kM 1108PM 57w 78SPM`, '2026-12-15')
+    expect(s.splits?.map((x) => [x.paceSec, x.hr])).toEqual([[427, 129], [416, 141], [381, 148], [322, 167], [311, 172], [330, 173], [308, 176], [920, 132], [1118, 110]])
+    expect({ ...s, splits: undefined }).toEqual({ date: undefined, splits: undefined })
+    // Thêm vào buổi 8.02 km đã có: km 9 chỉ 20 m, nhịp tim cả buổi tính từ từng km
+    const r = applyShot({ km: 8.02, minutes: 58, sec: 3456, paceSec: 431 }, s)
+    expect(r).toMatchObject({ km: 8.02, sec: 3456, paceSec: 431, hr: 149 })
+    expect(r.splits?.[8]).toMatchObject({ sec: 22, paceSec: 1118 })
+    expect(missingSplits(s.splits?.filter((x) => x.n !== 5))).toEqual([5])
   })
   it('ảnh thiếu số nào thì giữ số đã nhập', () => {
     expect(applyShot({ kind: 'easy', hr: 140 }, { km: 5, sec: 1830 })).toMatchObject({ kind: 'easy', hr: 140, km: 5, minutes: 31, sec: 1830 })

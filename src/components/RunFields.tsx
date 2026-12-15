@@ -1,7 +1,7 @@
 import { ImagePlus, Loader2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { formatClock, formatPace, formatShort, parsePace } from "../lib/date";
-import { applyShot, shotMismatch, type RunShot } from "../lib/runShot";
+import { applyShot, missingSplits, shotMismatch, type RunShot } from "../lib/runShot";
 import type { RunLog } from "../types";
 import { NumInput, cx } from "./ui";
 
@@ -33,7 +33,7 @@ export function RunFields({
       const shot = await readRunShots(files);
       onChange(applyShot(run, sport ? { ...shot, paceSec: undefined, splits: undefined } : shot));
       setPace(undefined);
-      setMsg(describe(shot, date, sport));
+      setMsg(describe(shot, run, date, sport));
     } catch {
       setMsg({ ok: false, text: "Không đọc được ảnh. Kiểm tra mạng (lần đầu cần tải 7 MB) rồi thử lại." });
     } finally {
@@ -128,13 +128,22 @@ export function RunFields({
   );
 }
 
-function describe(s: RunShot, date: string, sport?: boolean): { ok: boolean; text: string } {
+function describe(s: RunShot, run: RunLog, date: string, sport?: boolean): { ok: boolean; text: string } {
   if (!s.km && !s.sec && !s.hr && !s.kcal && !s.splits)
     return { ok: false, text: "Không thấy số liệu chạy trong ảnh. Chụp màn hình chi tiết buổi tập rồi thử lại." };
   if (!sport && shotMismatch(s))
     return { ok: false, text: "Km, phút và pace không khớp nhau, có số bị đọc sai. Xem lại giúp mình." };
   if (s.date && s.date !== date)
     return { ok: false, text: `Ảnh ghi ngày ${formatShort(s.date)} nhưng bạn đang lưu cho ngày ${formatShort(date)}.` };
+  const gap = missingSplits(s.splits);
+  if (!sport && gap.length)
+    return { ok: false, text: `Đọc sót km ${gap.join(", ")}. Chụp lại rõ phần đó rồi thử lại.` };
+  // Ảnh chỉ có bảng từng km
+  if (s.splits && !s.km && !s.sec)
+    return {
+      ok: true,
+      text: `Đã thêm ${s.splits.length} dòng từng km.${run.km ? "" : " Thêm ảnh tổng của buổi để có km và thời gian."}`,
+    };
   const miss = [!s.km && !sport && "km", !s.sec && "thời gian", !s.hr && "nhịp tim", !s.kcal && "kcal"].filter(Boolean);
   return {
     ok: true,
@@ -144,9 +153,9 @@ function describe(s: RunShot, date: string, sport?: boolean): { ok: boolean; tex
 
 /** Bảng từng km: thanh dài = chạy nhanh hơn. */
 function SplitTable({ splits }: { splits: NonNullable<RunLog["splits"]> }) {
-  const p = splits.map((s) => s.paceSec);
-  const min = Math.min(...p);
-  const range = Math.max(...p) - min || 1;
+  const min = Math.min(...splits.map((s) => s.paceSec));
+  // Km đi bộ (chậm gấp rưỡi trở lên) để thanh ngắn nhất, không kéo lệch cả bảng
+  const range = Math.min(Math.max(...splits.map((s) => s.paceSec)), min * 1.5) - min || 1;
   return (
     <div className="space-y-1">
       {splits.map((s) => (
@@ -154,7 +163,7 @@ function SplitTable({ splits }: { splits: NonNullable<RunLog["splits"]> }) {
           <span className="text-right text-sub tnum">{s.n}</span>
           <span
             className="rounded-md bg-run-2 px-2 py-1 font-semibold whitespace-nowrap tnum"
-            style={{ width: `${100 - ((s.paceSec - min) / range) * 45}%` }}
+            style={{ width: `${100 - Math.min(1, (s.paceSec - min) / range) * 55}%` }}
           >
             {formatPace(s.paceSec)}
           </span>
