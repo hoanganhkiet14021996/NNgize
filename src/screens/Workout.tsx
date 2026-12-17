@@ -120,21 +120,23 @@ export function Workout({
           </button>
         </div>
         {n > 0 && <ProgressBlock session={session} />}
-        <div className="mt-2.5 flex gap-1">
+        {/* Vàng = đã tập. Bài đang xem: thanh dày hơn, phần chưa tập màu trắng. */}
+        <div className="mt-2.5 flex h-3 items-center gap-1">
           {session.entries.map((e, i) => {
             const d = e.sets.filter((x) => x.done).length;
             return (
               <button
                 key={e.id}
                 onClick={() => go(i)}
-                className="h-1.5 flex-1 overflow-hidden rounded-full bg-card2"
+                className={cx(
+                  "flex-1 overflow-hidden rounded-full",
+                  i === cur ? "h-3 bg-ink" :"h-1.5 bg-card2",
+                )}
                 aria-label={`Bài ${i + 1}`}
+                aria-current={i === cur}
               >
                 <div
-                  className={cx(
-                    "h-full rounded-full",
-                    i === cur ? "bg-accent" : "bg-accent/60",
-                  )}
+                  className="h-full bg-accent"
                   style={{
                     width: `${e.sets.length ? (d / e.sets.length) * 100 : 0}%`,
                   }}
@@ -451,7 +453,10 @@ function EntryView({
           <span className="size-9 shrink-0" />
           <button
             onClick={() => setInfo(true)}
-            className="min-w-0 flex-1 text-title2 leading-tight font-bold"
+            className={cx(
+              "min-w-0 flex-1 text-title2 leading-tight font-bold",
+              allDone && "text-accent",
+            )}
           >
             {ex?.name ?? entry.exerciseId}{" "}
             <Info size={15} className="inline align-baseline text-mute" />
