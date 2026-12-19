@@ -1,10 +1,9 @@
-import { Check, ChevronLeft, ChevronRight, Pencil, Play } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { useState } from "react";
-import { DayEditSheet } from "../components/DayEditSheet";
 import { DayLogSheet } from "../components/DayLogSheet";
 import { QuickStrengthSheet } from "../components/QuickLog";
 import { SessionEditSheet } from "../components/SessionEditSheet";
-import { Button, Chip, Segmented, Sheet, cx } from "../components/ui";
+import { Button, Segmented, Sheet, cx } from "../components/ui";
 import {
   addDays,
   formatDay,
@@ -661,33 +660,10 @@ export function DaySheet({
   const day = planDayFor(plan, date);
   const [log, setLog] = useState(false);
   const [quick, setQuick] = useState(false);
-  const [editDay, setEditDay] = useState(false);
   const [editSession, setEditSession] = useState<string>();
   return (
     <Sheet open onClose={onClose} title={formatDay(date)}>
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-card2 px-3 py-2.5 text-foot">
-          <div className="min-w-0 text-sub">
-            Kế hoạch:{" "}
-            <span className="font-semibold text-ink">
-              {day?.title || "Nghỉ"}
-            </span>{" "}
-            {day && (
-              <Chip tone={TYPE_META[day.type].tone}>
-                {TYPE_META[day.type].label}
-              </Chip>
-            )}
-            {isOverridden(plan, date) && (
-              <span className="ml-1 text-foot text-accent">đã đổi riêng</span>
-            )}
-          </div>
-          <button
-            onClick={() => setEditDay(true)}
-            className="flex shrink-0 items-center gap-1 rounded-full bg-card px-2.5 py-1 text-foot font-semibold text-sub"
-          >
-            <Pencil size={12} /> Sửa
-          </button>
-        </div>
         {sessions.map((s) => (
           <DoneCard
             key={s.id}
@@ -701,21 +677,18 @@ export function DaySheet({
         ))}
         {sessions.some((s) => s.status !== "active") && (
           <div className="text-center text-foot text-mute">
-            Bấm vào buổi để sửa hoặc xoá
+            Bấm vào buổi đã ghi để sửa hoặc xoá
           </div>
         )}
+        <div className="pt-1 text-callout font-semibold text-sub">
+          Ghi thẳng buổi đã tập
+        </div>
         <div className="grid grid-cols-2 gap-2">
-          <Button
-            variant={day?.type === "strength" ? "primary" : "soft"}
-            onClick={() => setQuick(true)}
-          >
-            <Play size={16} /> Ghi buổi tạ
+          <Button variant="primary" onClick={() => setQuick(true)}>
+            <Play size={16} /> Tập tạ
           </Button>
-          <Button
-            variant={day?.type === "run" ? "run" : "soft"}
-            onClick={() => setLog(true)}
-          >
-            Ghi chạy / khác
+          <Button variant="run" onClick={() => setLog(true)}>
+            Chạy / Đá banh
           </Button>
         </div>
       </div>
@@ -741,11 +714,7 @@ export function DaySheet({
         <QuickStrengthSheet
           date={date}
           onClose={() => setQuick(false)}
-          openWorkout={(id) => (onClose(), openWorkout(id))}
         />
-      )}
-      {editDay && (
-        <DayEditSheet date={date} onClose={() => setEditDay(false)} />
       )}
       {editSession && (
         <SessionEditSheet
