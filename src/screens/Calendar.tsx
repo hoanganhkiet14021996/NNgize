@@ -1,6 +1,7 @@
 import { Check, ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { useState } from "react";
 import { DayLogSheet } from "../components/DayLogSheet";
+import { FuturePlanSheet } from "../components/FuturePlanSheet";
 import { QuickStrengthSheet } from "../components/QuickLog";
 import { SessionEditSheet } from "../components/SessionEditSheet";
 import { Button, Segmented, Sheet, cx } from "../components/ui";
@@ -661,6 +662,11 @@ export function DaySheet({
   const [log, setLog] = useState(false);
   const [quick, setQuick] = useState(false);
   const [editSession, setEditSession] = useState<string>();
+
+  if (date > todayKey() && sessions.length === 0) {
+    return <FuturePlanSheet date={date} onClose={onClose} />;
+  }
+
   return (
     <Sheet open onClose={onClose} title={formatDay(date)}>
       <div className="space-y-3">
