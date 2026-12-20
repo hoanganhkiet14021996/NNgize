@@ -7,6 +7,7 @@ import { samplePlan } from './data/samplePlan'
 import { copyItems, defaultTemplates } from './data/templates'
 import { mondayOf, todayKey, weekdayOf } from './lib/date'
 import { uid } from './lib/ids'
+import { cancelRestPush, scheduleRestPush } from './lib/push'
 import { isDeload, lastPerformance, prefillSets, suggest, targetSets } from './lib/training'
 import type { BodyLog, Exercise, Plan, PlanDay, RunLog, Session, SessionStatus, SetLog, Settings, WorkoutTemplate } from './types'
 
@@ -49,8 +50,8 @@ interface Actions {
   updateSet: (sessionId: string, entryId: string, setId: string, patch: Partial<SetLog>) => void
   addSet: (sessionId: string, entryId: string) => void
   removeSet: (sessionId: string, entryId: string, setId: string) => void
-  startRest: (sec: number) => void
-  stopRest: () => void
+  startRest: (sec: number, next?: string) => void
+  stopRest: (cancelPush?: boolean) => void
   setPlan: (plan: Plan) => void
   updatePlanDay: (weekday: number, patch: Partial<PlanDay>) => void
   /** Đổi buổi chỉ cho 1 ngày (undefined = về lịch hằng tuần) */
@@ -217,8 +218,14 @@ export const useStore = create<State & Actions>()(
         removeSet: (sessionId, entryId, setId) =>
           set({ sessions: mapSession(get().sessions, sessionId, (x) => mapEntry(x, entryId, (e) => ({ ...e, sets: e.sets.filter((s) => s.id !== setId) }))) }),
 
-        startRest: (sec) => set({ restUntil: Date.now() + sec * 1000, restTotal: sec }),
-        stopRest: () => set({ restUntil: undefined }),
+        startRest: (sec, next) => {
+          set({ restUntil: Date.now() + sec * 1000, restTotal: sec })
+          if (get().settings.restPush) void scheduleRestPush(sec, next)
+        },
+        stopRest: (cancelPush = true) => {
+          set({ restUntil: undefined })
+          if (cancelPush) void cancelRestPush()
+        },
 
         setPlan: (plan) => set({ plan }),
         updatePlanDay: (weekday, patch) => {

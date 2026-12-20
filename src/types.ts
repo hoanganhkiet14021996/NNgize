@@ -194,6 +194,8 @@ export interface Settings {
   vibrate: boolean
   /** Âm báo hết giờ nghỉ (undefined = bật, cho dữ liệu cũ) */
   sound?: boolean
+  /** Thông báo đẩy khi hết giờ nghỉ (Web Push) */
+  restPush?: boolean
   /** Nghỉ giữa set (giây). undefined/0 = theo từng bài */
   restSec?: number
   /** Giao diện: auto = theo cài đặt máy (undefined = auto) */

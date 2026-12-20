@@ -1,6 +1,13 @@
-import { Copy, Download, Upload } from "lucide-react";
+import { Bell, Copy, Download, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { todayKey } from "../lib/date";
+import {
+  disableRestPush,
+  enableRestPush,
+  isPushConfigured,
+  pushSupport,
+  sendTestPush,
+} from "../lib/push";
 import { buildReport } from "../lib/report";
 import { useStore } from "../store";
 import { AccountCard } from "./AccountCard";
@@ -37,7 +44,47 @@ function SettingsBody() {
   const s = useStore();
   const [weeks, setWeeks] = useState(4);
   const [msg, setMsg] = useState("");
+  const [pushBusy, setPushBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const support = pushSupport();
+  const pushReady = isPushConfigured();
+
+  const togglePush = async (next: boolean) => {
+    if (pushBusy) return;
+    setPushBusy(true);
+    try {
+      if (next) {
+        const res = await enableRestPush();
+        if (!res.ok) {
+          flash(res.reason || "Không bật được thông báo.");
+          return;
+        }
+        s.setSettings({ restPush: true });
+        flash("Đã bật thông báo đẩy khi hết giờ nghỉ.");
+      } else {
+        await disableRestPush();
+        s.setSettings({ restPush: false });
+        flash("Đã tắt thông báo đẩy.");
+      }
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const testPush = async () => {
+    if (pushBusy) return;
+    setPushBusy(true);
+    try {
+      const res = await sendTestPush(5);
+      flash(
+        res.ok
+          ? "Đã hẹn thử sau 5s — khóa màn hình iPhone để kiểm tra!"
+          : res.reason || "Gửi thử thất bại.",
+      );
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const flash = (m: string) => {
     setMsg(m);
@@ -168,6 +215,30 @@ function SettingsBody() {
             on={s.settings.vibrate}
             set={(v) => s.setSettings({ vibrate: v })}
           />
+          <Toggle
+            label="Thông báo đẩy khi hết giờ nghỉ"
+            on={Boolean(s.settings.restPush)}
+            set={(v) => void togglePush(v)}
+          />
+          {support === "needs-homescreen" && (
+            <p className="pb-2 text-foot text-mute">
+              Trên iPhone, hãy bấm Chia sẻ → Thêm vào Màn hình chính rồi mở lại
+              app từ icon để bật thông báo khi khóa máy.
+            </p>
+          )}
+          {support === "ready" && !pushReady && (
+            <p className="pb-2 text-foot text-mute">
+              Cần cấu hình Supabase và VITE_VAPID_PUBLIC_KEY trong .env để gửi
+              thông báo khi khóa máy.
+            </p>
+          )}
+          {s.settings.restPush && (
+            <div className="pb-2">
+              <Button onClick={() => void testPush()} disabled={pushBusy}>
+                <Bell size={16} /> Thử thông báo (sau 5s)
+              </Button>
+            </div>
+          )}
         </div>
 
         <div>
