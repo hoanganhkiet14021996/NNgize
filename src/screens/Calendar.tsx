@@ -658,6 +658,7 @@ export function DaySheet({
   const plan = useStore((s) => s.plan);
   const all = useStore((s) => s.sessions);
   const setDayOverride = useStore((s) => s.setDayOverride);
+  const deleteSession = useStore((s) => s.deleteSession);
   const sessions = all.filter((x) => x.date === date);
   const day = planDayFor(plan, date);
   const [log, setLog] = useState(false);
@@ -698,9 +699,13 @@ export function DaySheet({
             Chạy / Đá banh
           </Button>
         </div>
-        {sessions.length === 0 && day?.type !== "rest" && (
+        {day?.type !== "rest" &&
+          !sessions.some((s) => s.status === "done" || s.status === "partial") && (
           <button
             onClick={() => {
+              for (const s of sessions) {
+                if (s.status === "skipped") deleteSession(s.id);
+              }
               setDayOverride(date, {
                 weekday: weekdayOf(date),
                 type: "rest",
