@@ -243,7 +243,7 @@ export function Today({
       )}
 
       {!active && (
-        <div className="-mt-2 flex justify-center gap-2">
+        <div className="-mt-2 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => setPickOther(!pickOther)}
             className={cx(
@@ -259,6 +259,23 @@ export function Today({
           >
             + Thêm buổi
           </button>
+          {!mainDone && day?.type !== "rest" && (
+            <button
+              onClick={() => {
+                setPickOther(false);
+                setDayOverride(today, {
+                  weekday: weekdayOf(today),
+                  type: "rest",
+                  title: "Nghỉ",
+                  items: [],
+                });
+              }}
+              className="flex h-11 items-center gap-1.5 rounded-full px-4 text-body font-semibold text-sub active:scale-[0.97]"
+            >
+              <TYPE_ICON.rest size={16} />
+              Nghỉ
+            </button>
+          )}
         </div>
       )}
 

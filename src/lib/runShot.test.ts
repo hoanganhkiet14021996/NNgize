@@ -73,6 +73,9 @@ Pace Heart Rate Power Cadence
 9 18'38"/kM 1108PM 57w 78SPM`, '2026-12-15')
     expect(s.splits?.map((x) => [x.paceSec, x.hr])).toEqual([[427, 129], [416, 141], [381, 148], [322, 167], [311, 172], [330, 173], [308, 176], [920, 132], [1118, 110]])
     expect({ ...s, splits: undefined }).toEqual({ date: undefined, splits: undefined })
+    // Chỉ up 1 ảnh Splits Fitness (chưa có km/thời gian): tự cộng ra km, phút, pace TB và nhịp tim TB
+    const fromSplitsOnly = applyShot({ kind: 'easy' }, s)
+    expect(fromSplitsOnly).toMatchObject({ km: 9, minutes: 76, sec: 4533, paceSec: 504, hr: 140 })
     // Thêm vào buổi 8.02 km đã có: km 9 chỉ 20 m, nhịp tim cả buổi tính từ từng km
     const r = applyShot({ km: 8.02, minutes: 58, sec: 3456, paceSec: 431 }, s)
     expect(r).toMatchObject({ km: 8.02, sec: 3456, paceSec: 431, hr: 149 })
@@ -117,6 +120,23 @@ Pace
     expect(r.hr).toBe(171)
     // Đã nhập 21.1 km: giữ số của người dùng
     expect(applyShot({ km: 21.1, minutes: 128, sec: 7660, paceSec: 363 }, s)).toMatchObject({ km: 21.1, sec: 7660, paceSec: 363 })
+  })
+  it('ảnh Splits có cả cột Time + Pace (km cuối lẻ): tự tính ra km lẻ, phút, pace TB và nhịp tim TB', () => {
+    const raw = `Splits
+1 Kilometer
+Time Pace Heart Rate Power
+1 06:43 6'43"/KM 126BPM 165W
+2 06:33 6'33"/KM 143BPM 172W
+3 06:43 6'43"/KM 144BPM 166W
+4 06:35 6'35"/KM 147BPM 170W
+5 07:35 7'35"/KM 145BPM 162W
+6 07:09 7'09"/KM 146BPM 160W
+7 06:59 6'59"/KM 146BPM 160W
+8 07:39 7'39"/KM 146BPM 155W
+9 07:20 10'12"/KM 134BPM 139W`
+    const s = parseRunShot(raw, '2026-12-20')
+    const r = applyShot({ kind: 'easy' }, s)
+    expect(r).toMatchObject({ km: 8.72, minutes: 63, sec: 3796, paceSec: 435, hr: 142 })
   })
   it('ảnh thiếu số nào thì giữ số đã nhập', () => {
     expect(applyShot({ kind: 'easy', hr: 140 }, { km: 5, sec: 1830 })).toMatchObject({ kind: 'easy', hr: 140, km: 5, minutes: 31, sec: 1830 })

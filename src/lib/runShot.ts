@@ -32,16 +32,19 @@ function parseSplit(line: string): RunSplit | undefined {
     const part = v[1].startsWith('0') ? Number(`0.${v[1].replace(/\D/g, '').slice(1)}`) : 1
     if (PACE_OK(paceSec) && part > 0) return { n: part < 1 ? LAST : Number(v[1]), sec: Math.round(paceSec * part), paceSec, hr: Number(v[4]) }
   }
-  // Đọc sót dấu phút: 637"KM → 6'37"KM
-  const m = line.replace(/(?<![\d:'])(\d{1,2})(\d{2})(?=\s*")/g, "$1'$2").match(/^\W*(\d{1,2})\s+(\d{1,2}\s*[:'].*)$/)
+  // Đọc sót dấu phút: 637"KM hoặc 637/KM → 6'37"KM; sót dấu ":" ở cột Time: 1 0643 6'43"/KM → 1 06:43 6'43"/KM
+  const m = line
+    .replace(/(?<![\d:'])(\d{1,2})(\d{2})(?=\s*(?:"|['"]*\s*\/\s*k?m\b))/gi, "$1'$2")
+    .replace(/^(\W*\d{1,2}\s+)([01]?\d)([0-5]\d)(?=\s+\d{1,2}\s*[:'])/, '$1$2:$3')
+    .match(/^\W*(\d{1,2})\s+(\d{1,2}\s*[:'].*)$/)
   if (!m) return undefined
   const times = [...m[2].matchAll(/(\d{1,2})\s*[:']\s*(\d{2})(?!\d)/g)].map((t) => Number(t[1]) * 60 + Number(t[2]))
   if (!times.length) return undefined
   const pace = times.length > 1 ? times[1] : times[0]
   const n = Number(m[1])
   if (!n || n > 60 || !PACE_OK(pace)) return undefined
-  // Chữ "BPM" nhỏ hay bị đọc thành 8PM / sPM / M
-  const hr = Number(m[2].match(/(?<![\d:'])(\d{2,3})\s*(?:[b8s]?pm|m)\b/i)?.[1] ?? m[2].match(/\s(\d{2,3})\s*$/)?.[1])
+  // Chữ "BPM" nhỏ hay bị đọc thành 8PM / sPM / BPN / M
+  const hr = Number(m[2].match(/(?<![\d:'])(\d{2,3})\s*(?:[b8s]?p[mn]|m)\b/i)?.[1] ?? m[2].match(/\s(\d{2,3})\s*$/)?.[1])
   return { n, sec: times[0], paceSec: pace, hr: HR_OK(hr) ? hr : undefined }
 }
 
@@ -137,10 +140,12 @@ function fixLast(splits: RunSplit[] | undefined, km?: number): RunSplit[] | unde
   return splits.map((s) => (s.n === Math.floor(km) + 1 && s.sec === s.paceSec ? { ...s, sec: Math.max(1, Math.round(s.paceSec * part)) } : s))
 }
 
-/** Nhịp tim trung bình cả buổi tính từ từng km (km lâu hơn thì nặng hơn). Chỉ khi km nào cũng có. */
+/** Nhịp tim trung bình cả buổi tính từ từng km (km lâu hơn thì nặng hơn). */
 function splitHr(splits: RunSplit[] | undefined, km?: number): number | undefined {
-  if (!splits?.length || !km || missingSplits(splits).length || splits.length < Math.floor(km) || splits.some((s) => !s.hr)) return undefined
-  return Math.round(splits.reduce((a, s) => a + s.hr! * s.sec, 0) / splits.reduce((a, s) => a + s.sec, 0))
+  if (!splits?.length || !km || missingSplits(splits).length || splits.length < Math.floor(km)) return undefined
+  const withHr = splits.filter((s) => s.hr)
+  if (!withHr.length) return undefined
+  return Math.round(withHr.reduce((a, s) => a + s.hr! * s.sec, 0) / withHr.reduce((a, s) => a + s.sec, 0))
 }
 
 /** Gộp nhiều ảnh của 1 buổi (ảnh tổng + ảnh từng km). */
@@ -171,12 +176,17 @@ export const shotMismatch = (s: RunShot) => !!(s.km && s.sec && s.paceSec && Mat
 /** Điền số từ ảnh vào buổi chạy; số nào ảnh không có thì giữ nguyên. */
 export function applyShot(run: RunLog, s: RunShot): RunLog {
   const rows = s.splits ?? run.splits
-  // Không có ảnh tổng: cộng từng km lại (chỉ khi dòng cuối ghi rõ phần lẻ như Strava và không sót km nào)
-  const end = rows?.at(-1)
-  const whole = end && end.sec < end.paceSec * 0.97 && !missingSplits(rows).length ? rows : undefined
-  const km = s.km ?? run.km ?? (whole && Math.round((end!.n - 1 + end!.sec / end!.paceSec) * 100) / 100)
+  // Không có ảnh tổng: đủ bảng từng km (không sót km nào) → tự cộng ra km, thời gian, pace và nhịp tim
+  const complete = rows?.length && !missingSplits(rows).length ? rows : undefined
+  const end = complete?.at(-1)
+  const kmFromSplits = end
+    ? end.sec < end.paceSec * 0.97
+      ? Math.round((end.n - 1 + end.sec / end.paceSec) * 100) / 100
+      : end.n
+    : undefined
+  const km = s.km ?? run.km ?? kmFromSplits
   const splits = fixLast(rows, km)
-  const sec = s.sec ?? (run.minutes ? run.sec : whole?.reduce((a, x) => a + x.sec, 0))
+  const sec = s.sec ?? (run.minutes ? run.sec : complete?.reduce((a, x) => a + x.sec, 0))
   return {
     ...run,
     km,

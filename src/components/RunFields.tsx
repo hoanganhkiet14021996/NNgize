@@ -139,11 +139,13 @@ function describe(s: RunShot, run: RunLog, date: string, sport?: boolean): { ok:
   const gap = missingSplits(s.splits);
   if (!sport && gap.length)
     return { ok: false, text: `Đọc sót km ${gap.join(", ")}. Chụp lại rõ phần đó rồi thử lại.` };
-  // Ảnh chỉ có bảng từng km
+  // Ảnh chỉ có bảng từng km: đã tự tính km, thời gian, pace và nhịp tim từ các dòng km
   if (s.splits && !s.km && !s.sec)
     return {
       ok: true,
-      text: `Đã thêm ${s.splits.length} dòng từng km.${run.km ? "" : " Thêm ảnh tổng của buổi để có km và thời gian."}`,
+      text: run.km
+        ? `Đã đọc ${s.splits.length} km và tự tính tổng km, thời gian, pace${run.hr ? ", nhịp tim" : ""}.`
+        : `Đã thêm ${s.splits.length} dòng từng km.`,
     };
   const miss = [!s.km && !sport && "km", !s.sec && "thời gian", !s.hr && "nhịp tim", !s.kcal && "kcal"].filter(Boolean);
   return {

@@ -215,6 +215,14 @@ export function Workout({
                 Bài sau <ChevronRight size={18} />
               </Button>
             )}
+            <Button
+              className="h-12 w-12 shrink-0 rounded-2xl"
+              onClick={() => setPicker(true)}
+              aria-label="Thêm bài"
+              title="Thêm bài"
+            >
+              <Plus size={20} />
+            </Button>
           </div>
         </div>
       </footer>
@@ -437,7 +445,7 @@ function EntryView({
     patchAt(x, { done: true });
     if (s.settings.vibrate) vibrate(30);
     if (s.settings.restTimer && ex)
-      s.startRest(restFor(ex, s.settings.restSec, planItem?.rest));
+      s.startRest(restFor(ex, s.settings.restSec, planItem?.rest), ex.vi || ex.name);
   };
 
   return (
@@ -746,7 +754,7 @@ function RestCard({ next }: { next?: string }) {
     if (until && left <= 0) {
       if (settings.vibrate) vibrate([200, 100, 200]);
       if (settings.sound !== false) beep(3);
-      stop();
+      stop(false);
     }
   }, [left, until, stop, settings]);
   if (!until || left <= 0) return null;
@@ -760,19 +768,19 @@ function RestCard({ next }: { next?: string }) {
         {next && <div className="truncate text-foot text-mute">{next}</div>}
       </div>
       <button
-        onClick={() => startRest(Math.max(1, left - 15))}
+        onClick={() => startRest(Math.max(1, left - 15), next)}
         className="h-9 rounded-full bg-bg px-3 text-foot font-semibold text-sub"
       >
         −15s
       </button>
       <button
-        onClick={() => startRest(left + 30)}
+        onClick={() => startRest(left + 30, next)}
         className="h-9 rounded-full bg-bg px-3 text-foot font-semibold text-sub"
       >
         +30s
       </button>
       <button
-        onClick={stop}
+        onClick={() => stop(true)}
         className="h-9 rounded-full bg-bg px-3 text-foot font-semibold text-sub"
       >
         Bỏ

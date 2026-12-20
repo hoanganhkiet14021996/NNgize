@@ -657,6 +657,7 @@ export function DaySheet({
 }) {
   const plan = useStore((s) => s.plan);
   const all = useStore((s) => s.sessions);
+  const setDayOverride = useStore((s) => s.setDayOverride);
   const sessions = all.filter((x) => x.date === date);
   const day = planDayFor(plan, date);
   const [log, setLog] = useState(false);
@@ -697,6 +698,23 @@ export function DaySheet({
             Chạy / Đá banh
           </Button>
         </div>
+        {sessions.length === 0 && day?.type !== "rest" && (
+          <button
+            onClick={() => {
+              setDayOverride(date, {
+                weekday: weekdayOf(date),
+                type: "rest",
+                title: "Nghỉ",
+                items: [],
+              });
+              onClose();
+            }}
+            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-card2 text-foot font-semibold text-sub active:scale-[0.98]"
+          >
+            <TYPE_ICON.rest size={15} />
+            Nghỉ
+          </button>
+        )}
       </div>
       {log && (
         <DayLogSheet
