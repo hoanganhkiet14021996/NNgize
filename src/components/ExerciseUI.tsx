@@ -1,4 +1,4 @@
-import { Box, Search } from 'lucide-react'
+import { Box, Check, Pencil, Search, Trash2, X } from 'lucide-react'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { EXERCISES, MUSCLE_LABEL } from '../data/exercises'
 import { animUrl } from '../data/models'
@@ -22,8 +22,13 @@ function norm(s: string) {
 export function ExercisePicker({ open, onClose, onPick, title = 'Chọn bài' }: { open: boolean; onClose: () => void; onPick: (id: string) => void; title?: string }) {
   const custom = useStore((s) => s.customExercises)
   const addCustom = useStore((s) => s.addCustomExercise)
+  const updateCustom = useStore((s) => s.updateCustomExercise)
+  const deleteCustom = useStore((s) => s.deleteCustomExercise)
   const [q, setQ] = useState('')
   const [muscle, setMuscle] = useState<Muscle | ''>('')
+  const [editing, setEditing] = useState<string>()
+  const [editName, setEditName] = useState('')
+  const [confirmDel, setConfirmDel] = useState<string>()
   const all = useMemo(() => [...custom, ...EXERCISES], [custom])
   const words = norm(q).split(/\s+/).filter(Boolean)
   const list = all.filter((e) => (!muscle || e.primary.includes(muscle)) && (!words.length || words.every((w) => norm(`${e.name} ${e.vi ?? ''} ${e.equipment}`).includes(w))))
@@ -49,24 +54,96 @@ export function ExercisePicker({ open, onClose, onPick, title = 'Chọn bài' }:
         </div>
       </div>
       <div className="divide-y divide-line">
-        {list.map((e) => (
-          <button
-            key={e.id}
-            onClick={() => {
-              onPick(e.id)
-              onClose()
-            }}
-            className="flex w-full items-center justify-between gap-3 py-3 text-left"
-          >
-            <div className="min-w-0">
-              <div className="truncate font-medium">{e.name}</div>
-              <div className="truncate text-foot text-mute">
-                {e.vi} · {e.primary.map((m) => MUSCLE_LABEL[m]).join(', ')}
-              </div>
+        {list.map((e) =>
+          editing === e.id ? (
+            <div key={e.id} className="flex items-center gap-2 py-2.5">
+              <input
+                value={editName}
+                onChange={(ev) => setEditName(ev.target.value)}
+                onKeyDown={(ev) => {
+                  if (ev.key === 'Enter' && editName.trim()) {
+                    updateCustom(e.id, { name: editName.trim() })
+                    setEditing(undefined)
+                  }
+                }}
+                autoFocus
+                className="h-10 min-w-0 flex-1 rounded-xl bg-bg px-3 text-body outline-none focus:ring-2 focus:ring-accent"
+              />
+              <button
+                type="button"
+                aria-label="Lưu tên bài"
+                onClick={() => {
+                  if (editName.trim()) updateCustom(e.id, { name: editName.trim() })
+                  setEditing(undefined)
+                }}
+                className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-on-accent"
+              >
+                <Check size={16} />
+              </button>
+              <button
+                type="button"
+                aria-label="Huỷ"
+                onClick={() => setEditing(undefined)}
+                className="grid size-10 shrink-0 place-items-center rounded-xl bg-card2 text-sub"
+              >
+                <X size={16} />
+              </button>
             </div>
-            {e.custom && <Chip>Của bạn</Chip>}
-          </button>
-        ))}
+          ) : (
+            <div key={e.id} className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  onPick(e.id)
+                  onClose()
+                }}
+                className="min-w-0 flex-1 py-3 text-left"
+              >
+                <div className="truncate font-medium">{e.name}</div>
+                <div className="truncate text-foot text-mute">
+                  {[e.vi, e.primary.map((m) => MUSCLE_LABEL[m]).join(', ')].filter(Boolean).join(' · ') || 'Bài tự tạo'}
+                </div>
+              </button>
+              {e.custom && (
+                <div className="flex shrink-0 items-center gap-1">
+                  <Chip>Của bạn</Chip>
+                  <button
+                    type="button"
+                    aria-label="Sửa bài"
+                    onClick={() => {
+                      setConfirmDel(undefined)
+                      setEditing(e.id)
+                      setEditName(e.name)
+                    }}
+                    className="grid size-9 place-items-center rounded-lg text-sub hover:bg-card2"
+                  >
+                    <Pencil size={15} />
+                  </button>
+                  {confirmDel === e.id ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        deleteCustom(e.id)
+                        setConfirmDel(undefined)
+                      }}
+                      className="h-9 rounded-lg bg-bad px-2.5 text-foot font-semibold text-on-accent"
+                    >
+                      Xoá
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label="Xoá bài"
+                      onClick={() => setConfirmDel(e.id)}
+                      className="grid size-9 place-items-center rounded-lg text-bad hover:bg-card2"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ),
+        )}
       </div>
       {q.trim() && (
         <Button

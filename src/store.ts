@@ -59,6 +59,8 @@ interface Actions {
   /** Mở lại buổi đã lưu để sửa bài/set (thành 'active') */
   reopenSession: (id: string) => boolean
   addCustomExercise: (e: Omit<Exercise, 'id' | 'custom'>) => string
+  updateCustomExercise: (id: string, patch: Partial<Pick<Exercise, 'name' | 'vi' | 'primary'>>) => void
+  deleteCustomExercise: (id: string) => void
   /** Thêm (không có id) hoặc sửa 1 buổi trong kho → id */
   saveTemplate: (t: Omit<WorkoutTemplate, 'id'> & { id?: string }) => string
   deleteTemplate: (id: string) => void
@@ -255,6 +257,10 @@ export const useStore = create<State & Actions>()(
           set({ customExercises: [...get().customExercises, { ...e, id, custom: true }] })
           return id
         },
+        updateCustomExercise: (id, patch) =>
+          set({ customExercises: get().customExercises.map((e) => (e.id === id ? { ...e, ...patch } : e)) }),
+        deleteCustomExercise: (id) =>
+          set({ customExercises: get().customExercises.filter((e) => e.id !== id) }),
 
         saveTemplate: (t) => {
           const list = get().templates
