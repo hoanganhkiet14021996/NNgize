@@ -15,6 +15,8 @@ const ANIMATED = new Set([
   'side_plank', 'dead_bug', 'single_leg_glute_bridge', 'nordic', 'adductor_squeeze',
   'smith_close_grip', 'low_cable_fly', 'db_fly', 'incline_chest_press_machine', 'shoulder_press_machine', 'machine_lateral_raise', 'smith_shoulder_press',
   't_bar_row', 'machine_row', 'close_grip_pulldown', 'assisted_pull_up', 'db_shrug', 'smith_shrug', 'ez_bar_curl', 'cable_curl', 'dip_machine',
+  'back_squat', 'smith_squat', 'front_squat', 'deadlift', 'smith_rdl', 'smith_calf_raise', 'bulgarian_split_squat', 'smith_split_squat', 'walking_lunge',
+  'step_up', 'leg_extension', 'seated_leg_curl', 'leg_curl', 'hack_squat', 'seated_calf_raise', 'back_extension', 'hip_thrust', 'smith_hip_thrust',
 ])
 
 export const BODY_URL = `${import.meta.env.BASE_URL}models/body.glb`
@@ -84,6 +86,24 @@ const VIEWS: Record<string, View> = {
   ez_bar_curl: { position: [1.8, 1.5, 3.1], target: [0, 0.95, 0] },
   cable_curl: { position: [3.1, 1.6, 2.1], target: [0, 0.95, 0.2] },
   dip_machine: { position: [3.2, 1.6, 1.8], target: [0, 0.75, -0.2] },
+  back_squat: { position: [2.2, 1.5, 2.9], target: [0, 0.85, 0] },
+  smith_squat: { position: [2.5, 1.6, 3.2], target: [0, 1, 0] },
+  front_squat: { position: [2.2, 1.5, 2.9], target: [0, 0.85, 0] },
+  deadlift: { position: [3, 1.6, -2.2], target: [0, 0.8, 0] },
+  smith_rdl: { position: [3.1, 1.7, -2.6], target: [0, 0.95, 0] },
+  smith_calf_raise: { position: [2, 1.4, -3.4], target: [0, 1, 0] },
+  bulgarian_split_squat: { position: [3, 1.4, 1.9], target: [0, 0.8, -0.15] },
+  smith_split_squat: { position: [3.2, 1.6, 2.4], target: [0, 0.95, 0] },
+  walking_lunge: { position: [3, 1.4, 1.9], target: [0, 0.8, 0.25] },
+  step_up: { position: [3.9, 1.8, 2.5], target: [0, 1.1, 0.2] },
+  leg_extension: { position: [2.9, 1.5, 2], target: [0, 0.7, -0.05] },
+  seated_leg_curl: { position: [3.3, 0.75, 1.1], target: [0, 0.65, 0] },
+  leg_curl: { position: [3.6, 1.9, -2.2], target: [0, 0.6, -0.05] },
+  hack_squat: { position: [3, 1.6, 2], target: [0, 0.8, -0.1] },
+  seated_calf_raise: { position: [2.9, 1.1, -1.2], target: [0, 0.6, 0.1] },
+  back_extension: { position: [3, 1.6, -1.8], target: [0, 0.75, 0] },
+  hip_thrust: { position: [2.9, 1.2, 1.7], target: [0, 0.45, 0] },
+  smith_hip_thrust: { position: [3.3, 1.3, 2.3], target: [0, 0.65, 0] },
 }
 export const viewFor = (exerciseId: string): View => VIEWS[exerciseId] ?? DEFAULT_VIEW
 
