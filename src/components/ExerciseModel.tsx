@@ -5,7 +5,7 @@ import { Eye, EyeOff, Pause, Play } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { AO_URL, BODY_URL, MASK_URL, MUSCLE_IDS, NORMAL_URL, tintLevels } from '../data/models'
+import { AO_URL, BODY_URL, MASK_URL, MUSCLE_IDS, NORMAL_URL, tintLevels, viewFor } from '../data/models'
 import type { Exercise } from '../types'
 
 const BASE_GRAPHITE = new THREE.Color('#5a616d') // nền cơ thể xám than vừa, nổi khối rõ
@@ -206,9 +206,10 @@ export default function ExerciseModel({ url, ex }: { url: string; ex: Exercise }
   const [speed, setSpeed] = useState(1)
   const [showPins, setShowPins] = useState(true)
   const pins = CALLOUTS[ex.id]
+  const view = viewFor(ex.id)
   return (
     <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[radial-gradient(circle_at_50%_38%,#3d434d_0%,#1f2228_68%,#15171b_100%)]">
-      <Canvas shadows camera={{ position: [1.85, 1.38, 2.75], fov: 38 }} dpr={[1, 2]}>
+      <Canvas shadows camera={{ position: view.position, fov: 38 }} dpr={[1, 2]}>
         {/* ánh sáng studio 3 điểm + rim light sau để tách khối múi cơ */}
         <hemisphereLight args={['#f4f7fc', '#2a2e36', 0.95]} />
         <directionalLight position={[2.2, 4.0, 2.8]} intensity={2.8} castShadow shadow-mapSize={[1024, 1024]} />
@@ -221,7 +222,7 @@ export default function ExerciseModel({ url, ex }: { url: string; ex: Exercise }
           <meshStandardMaterial color="#21252b" roughness={0.85} />
         </mesh>
         <ContactShadows position={[0, 0.002, 0]} opacity={0.5} scale={3} blur={2.2} far={1.5} />
-        <OrbitControls target={[0, 0.85, 0]} enablePan={false} minDistance={1.4} maxDistance={5} maxPolarAngle={Math.PI / 2 - 0.05} />
+        <OrbitControls target={view.target} enablePan={false} minDistance={1.4} maxDistance={6} maxPolarAngle={Math.PI / 2 - 0.05} />
       </Canvas>
       <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 p-2">
         <button

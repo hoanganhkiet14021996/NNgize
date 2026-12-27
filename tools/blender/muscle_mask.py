@@ -68,11 +68,11 @@ def classify(p, n, bone, B):
     # ngực: dưới xương đòn, mép dưới cong lên phía nách
     chest_lo = 1.235 + 0.9 * np.clip(xa - 0.09, 0, None)
     put(upper & front & (z > chest_lo) & (z < 1.475 - 0.08 * xa) & (xa < 0.19), 'chest')
+    # lưng dưới (2 cột cơ dựng sống): xếp TRƯỚC lưng xô để nối liền cơ thang, không thành 2 đốm rời
+    put(torso & back & (z > 0.995) & (z < 1.20) & (xa < 0.05), 'back')
     # lưng xô: hình chữ V từ nách xuống thắt lưng, ngoài cơ thang
     lat_lo = 1.065 + 0.45 * xa
     put(torso & (back | (side & (ny > -0.15))) & (z > lat_lo) & (z < 1.355) & (xa >= trap_w) & (xa < 0.21), 'lats')
-    # lưng dưới (2 cột cơ dựng sống)
-    put(torso & back & (z > 0.995) & (z < 1.17) & (xa < 0.068), 'back')
     # bụng + cơ chéo: trước và hai bên, trên nếp bẹn
     inguinal = 0.93 + 1.0 * xa
     put(torso & front & (z > inguinal) & (z < chest_lo), 'core')

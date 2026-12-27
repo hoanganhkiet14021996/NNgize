@@ -1,15 +1,48 @@
 // Mô hình 3D bài tập. Một người dùng chung (public/models/body.glb) + mỗi bài một file nhỏ
-// chỉ có chuyển động + dụng cụ (public/models/anim/<id>.glb). Dựng bằng tools/blender/build_human.py.
+// chỉ có chuyển động + dụng cụ (public/models/anim/<id>.glb). Dựng bằng tools/blender/anim_gym.py.
 import type { Muscle } from '../types'
 
 /** Các bài đã có 3D (id trong exercises.ts = tên file trong public/models/anim) */
-const ANIMATED = new Set(['goblet_squat', 'lateral_raise', 'biceps_curl', 'hammer_curl', 'rdl', 'triceps_overhead', 'db_triceps_overhead', 'incline_db_press', 'incline_bench', 'pec_deck'])
+const ANIMATED = new Set([
+  'incline_bench', 'pec_deck', // tools/blender/anim_<id>.py
+  // tools/blender/anim_gym.py
+  'chest_press_machine', 'cable_fly', 'reverse_pec_deck', 'pull_up', 'cable_row', 'smith_row', 'face_pull', 'smith_bench', 'triceps_pushdown', 'leg_press',
+  'calf_raise', 'bench_press', 'smith_incline_bench', 'db_shoulder_press', 'copenhagen', 'single_leg_balance',
+  'goblet_squat', 'lateral_raise', 'biceps_curl', 'hammer_curl', 'rdl', 'incline_db_press', 'triceps_overhead', 'db_triceps_overhead',
+])
 
 export const BODY_URL = `${import.meta.env.BASE_URL}models/body.glb`
 
 export function animUrl(exerciseId: string): string | undefined {
   return ANIMATED.has(exerciseId) ? `${import.meta.env.BASE_URL}models/anim/${exerciseId}.glb` : undefined
 }
+
+type View = { position: [number, number, number]; target: [number, number, number] }
+const DEFAULT_VIEW: View = { position: [1.85, 1.38, 2.75], target: [0, 0.85, 0] }
+/** Góc máy lúc mở từng bài (y = cao, +z = trước mặt người): bài kéo nhìn từ sau để thấy lưng, bài có máy to thì lùi xa hơn. */
+const VIEWS: Record<string, View> = {
+  chest_press_machine: { position: [2.3, 1.55, 3.0], target: [0, 0.8, 0] },
+  cable_fly: { position: [1.2, 1.7, 4.9], target: [0, 1.0, 0] },
+  reverse_pec_deck: { position: [1.9, 1.8, -3.2], target: [0, 0.9, 0.1] },
+  pull_up: { position: [1.6, 1.7, -4.1], target: [0, 1.2, 0] },
+  cable_row: { position: [3.0, 1.6, -2.6], target: [0, 0.75, 0.25] },
+  smith_row: { position: [3.0, 2.0, -2.8], target: [0, 0.95, 0] },
+  face_pull: { position: [2.1, 1.8, -3.2], target: [0, 1.05, 0.25] },
+  smith_bench: { position: [2.9, 2.0, 2.7], target: [0, 0.8, 0] },
+  triceps_pushdown: { position: [3.4, 1.6, -1.8], target: [0, 1.0, 0.25] },
+  leg_press: { position: [2.8, 1.75, 1.5], target: [0, 0.72, -0.05] },
+  calf_raise: { position: [2.0, 1.1, -2.7], target: [0, 0.95, 0] },
+  bench_press: { position: [2.7, 1.8, 2.6], target: [0, 0.65, -0.05] },
+  smith_incline_bench: { position: [2.8, 1.9, 2.9], target: [0, 0.9, 0] },
+  incline_db_press: { position: [2.2, 1.6, 2.7], target: [0, 0.8, 0] },
+  db_shoulder_press: { position: [1.9, 1.5, 3.1], target: [0, 0.9, 0] },
+  copenhagen: { position: [1.0, 1.4, 3.7], target: [0.12, 0.4, 0] },
+  lateral_raise: { position: [1.2, 1.5, 3.5], target: [0, 0.95, 0] },
+  rdl: { position: [3.2, 1.5, -2.1], target: [0, 0.8, 0] },
+  triceps_overhead: { position: [3.7, 1.6, 0.9], target: [0, 1.0, -0.2] },
+  db_triceps_overhead: { position: [2.5, 1.8, -2.5], target: [0, 1.1, 0] },
+}
+export const viewFor = (exerciseId: string): View => VIEWS[exerciseId] ?? DEFAULT_VIEW
 
 /** Ảnh mặt nạ vùng cơ phủ theo UV của người: điểm ảnh = id × 16 (0 = da). Tạo bằng tools/blender/muscle_mask.py. */
 export const MASK_URL = `${import.meta.env.BASE_URL}models/muscles.png`
