@@ -422,8 +422,8 @@ def chest_press_machine(ps):
     return REP, frame
 
 
-def cable_fly(ps):
-    TX, TY, PZ = 0.98, 0.22, 1.62
+def cable_fly(ps, PZ=1.62, low=False):
+    TX, TY = 0.98, 0.22
     st, stacks, wires, hs = [], {}, {}, {}
     for side, sx in SIDES:
         tw, up = tower(sx * (TX + 0.06), TY + 0.10, 1.95)
@@ -441,12 +441,16 @@ def cable_fly(ps):
             # tay vẽ vòng cung quanh vai, khuỷu hơi cong cố định
             sh = V((sx * 0.205, -0.09, 1.38))
             a = rad(-8 + 112 * t)
-            d = V((sx * math.cos(a), -math.sin(a), 0.03 - 0.20 * t))
+            d = V((sx * math.cos(a), -math.sin(a), -1.05 + 1.15 * t if low else 0.03 - 0.20 * t))
+            th = V((0, 0, 1))
+            if low:  # lòng bàn tay hướng lên / ra trước
+                th = V((sx * 0.75, 0, 0.7)).lerp(V((sx * 0.45, 0, 0.9)), t)
+                th = (th - d.normalized() * th.dot(d.normalized())).normalized()
             g = sh + d.normalized() * (0.612 - 0.015 * t - 0.02 * math.sin(math.pi * t))
             pole = V((sx * (0.5 + 0.5 * t), 0.8 - 0.3 * t, -0.55))
-            ps.grip(side, sx, f, g, (0, 0, 1), pole, scap=(0, 0.02 - 0.05 * t, 0))
+            ps.grip(side, sx, f, g, th, pole, scap=(0, 0.02 - 0.05 * t, 0))
             pul = V((sx * (TX - 0.12), TY, PZ))
-            put(hs[side], Matrix.Translation(g) @ basis(V((0, 0, 1)), pul - g).to_4x4(), f)
+            put(hs[side], Matrix.Translation(g) @ basis(th, pul - g).to_4x4(), f)
             stretch(wires[side], pul, hs[side].matrix_world @ V((0, 0.13, 0)), f)
             move(stacks[side], (0, 0, 0.42 * t), f)
     return REP, frame
@@ -491,24 +495,38 @@ def reverse_pec_deck(ps):
     return REP, frame
 
 
-def pull_up(ps):
+def pull_up(ps, assist=False):
     Z, Y = 2.14, -0.16
     st = [tube((-0.62, Y, Z), (0.62, Y, Z), 0.016, 'chrome')]
     for s in (-1, 1):
         st += [box((0.07, 0.07, Z + 0.05), (s * 0.62, 0.32, (Z + 0.05) / 2)), beam((s * 0.62, 0.32, Z), (s * 0.62, Y, Z), 0.05),
                box((0.08, 1.05, 0.05), (s * 0.62, 0.10, 0.025)), tube((s * 0.44, Y, Z), (s * 0.27, Y, Z), 0.018, 'grip')]
     st += [box((1.24, 0.06, 0.06), (0, 0.32, Z)), box((1.24, 0.06, 0.06), (0, 0.32, 0.16))]
+    if assist:
+        tw, up = tower(-0.96, 0.32, 1.75)
+        st += tw
     join('machine', st)
+    if assist:
+        stack = join('stack_up', up)
+        pad = join('knee_pad', [box((0.40, 0.46, 0.07), (0, 0.10, -0.035), 'pad'), box((0.10, 0.10, 0.05), (0, 0.30, -0.095)), box((1.24, 0.05, 0.05), (0, 0.32, -0.095))]
+                   + [box((0.09, 0.11, 0.13), (s * 0.62, 0.32, -0.095), 'stack') for s in (-1, 1)])
 
     def frame(f, t):
         hips = lerp((0, -0.13, 1.035), (0, -0.05, 1.565), t)
         ps.torso(f, hips, 1 - 13 * t, spine=-6 * t, head=-14 + 10 * t)
         for side, sx in SIDES:  # gối gập, cẳng chân ra sau
+            if assist:  # quỳ trên đệm chạy lên xuống cùng người
+                z = hips.z - 0.533
+                ps.leg(side, sx, f, (sx * 0.12, 0.365, z + 0.085), (0, -0.8, -1), foot_pitch=150)
+                continue
             hip = hips + V((sx * 0.11, 0.02, -0.04))
             ps.leg(side, sx, f, hip + V((sx * 0.0, 0.30, -0.60)), (sx * 0.1, -1, -0.2), 0, 62)
         for side, sx in SIDES:
             ps.grip(side, sx, f, (sx * 0.355, Y, Z), (-sx, 0, 0), (sx * 0.75, 0.15 - 0.1 * t, -0.9),
                     scap=(0.0, 0.02 * t, 0.075 * (1 - t) - 0.01 * t))
+        if assist:
+            move(pad, (0, 0, hips.z - 0.533), f)
+            move(stack, (0, 0, 0.53 * (1 - t)), f)
     return [(0.4, 0, 0), (1.3, 0, 1), (0.4, 1, 1), (1.8, 1, 0)], frame
 
 
@@ -590,7 +608,7 @@ def face_pull(ps):
     return REP, frame
 
 
-def smith_bench(ps):
+def smith_bench(ps, x=0.36, top_z=1.145, pole=(0.8, -0.35, -0.7)):
     top, hy = 0.45, -0.24
     by = hy + 0.33
     st, bar = smith(by)
@@ -602,10 +620,10 @@ def smith_bench(ps):
     def frame(f, t):
         ps.torso(f, V((0, hy, top + 0.115)), -90, spine=-5, head=8)
         ps.sit(f, hy - 0.36, 0.24, 14)
-        z = 0.785 + (1.145 - 0.785) * t
+        z = 0.785 + (top_z - 0.785) * t
         move(bar, (0, by, z), f)
         for side, sx in SIDES:
-            ps.grip(side, sx, f, (sx * 0.36, by, z), (-sx, 0, 0), (sx * 0.8, -0.35, -0.7), scap=(0, 0.02, -0.01))
+            ps.grip(side, sx, f, (sx * x, by, z), (-sx, 0, 0), (sx * pole[0], pole[1], pole[2]), scap=(0, 0.02, -0.01))
     return PRESS, frame
 
 
@@ -1015,7 +1033,7 @@ def db_triceps_overhead(ps):
 
 
 # ---------------------------------------------------------------- đợt 3: thân trên
-def lat_pulldown(ps):
+def lat_pulldown(ps, close=False):
     seat = 0.48
     hips = V((0, 0.08, seat + 0.125))
     pul = V((0, -0.13, 2.12))
@@ -1031,12 +1049,26 @@ def lat_pulldown(ps):
     bar = [tube((-0.36, 0, 0), (0.36, 0, 0), 0.014, 'chrome'), tube((0, 0, 0), (0, 0, 0.07), 0.010, 'chrome')]
     for s in (-1, 1):  # hai đầu bẻ xuống
         bar += [tube((s * 0.355, 0, 0.002), (s * 0.52, 0, -0.055), 0.014, 'chrome'), tube((s * 0.375, 0, -0.005), (s * 0.505, 0, -0.050), 0.018, 'grip')]
+    if close:  # tay cầm V: hai thanh song song theo y, đỉnh nối cáp
+        for o in bar:
+            bpy.data.objects.remove(o)
+        bar = [tube((s * 0.058, -0.065, 0), (s * 0.058, 0.065, 0), 0.015, 'grip') for s in (-1, 1)]
+        bar += [tube((s * 0.058, y, 0), (0, 0, 0.115), 0.007, 'chrome', 8) for s in (-1, 1) for y in (-0.06, 0.06)]
     bar = join('lat_bar', bar)
 
     def frame(f, t):
         ps.torso(f, hips, -4 - 12 * t, spine=-3 * t, head=-6 + 8 * t)
         ps.sit(f, hips.y - 0.45, 0.19, 10)
         c = lerp((0, -0.12, 1.662), (0, -0.115, 1.055), t)
+        if close:
+            c = lerp((0, -0.12, 1.638), (0, -0.165, 1.035), t)
+            m = Matrix.Translation(c) @ Matrix.Rotation(rad(22 * t), 4, 'X')
+            put(bar, m, f)
+            for side, sx in SIDES:
+                ps.grip(side, sx, f, m @ V((sx * 0.058, 0, 0)), m.to_3x3() @ V((0, 1, 0)), (sx * 0.55, 0.05 + 0.25 * t, -0.9), scap=(0, 0.03 * t, 0.06 * (1 - t) - 0.015 * t))
+            stretch(wire, pul, m @ V((0, 0, 0.115)), f)
+            move(stack, (0, 0, 0.60 * t), f)
+            return
         move(bar, c, f)
         for side, sx in SIDES:
             ps.grip(side, sx, f, c + V((sx * 0.43, 0, -0.024)), (-sx, 0, 0.33), (sx * 0.6, 0.25 + 0.15 * t, -0.9), scap=(0, 0.03 * t, 0.06 * (1 - t) - 0.015 * t))
@@ -1516,6 +1548,318 @@ def adductor_squeeze(ps):
     return [(0.5, 0, 0), (0.8, 0, 1), (1.8, 1, 1), (0.8, 1, 0)], frame
 
 
+# ---------------------------------------------------------------- đợt 7: nốt thân trên
+def smith_close_grip(ps):
+    return smith_bench(ps, x=0.19, top_z=1.155, pole=(0.30, -0.8, -0.6))
+
+
+def low_cable_fly(ps):
+    return cable_fly(ps, PZ=0.22, low=True)
+
+
+def db_fly(ps):
+    top, hy = 0.45, -0.24
+    join('machine', flat_bench(top, hy))
+    dbs = dumbbells(L=0.26, r=0.046)
+
+    def frame(f, t):
+        ps.torso(f, V((0, hy, top + 0.115)), -90, spine=-5, head=8)
+        ps.sit(f, hy - 0.36, 0.24, 14)
+        a = rad(80 - 74 * t)
+        for side, sx in SIDES:
+            g = V((sx * (0.205 + 0.605 * math.sin(a) - 0.03 * t), hy + 0.39, 0.585 + 0.605 * math.cos(a)))
+            ps.grip(side, sx, f, g, (0, 1, 0), (sx * math.cos(a), -0.35, -math.sin(a)), scap=(0, 0.025 - 0.035 * t, 0), roll=1)
+            held(dbs[side], g, (0, 1, 0), f)
+    return PRESS, frame
+
+
+def side_frame(X, y0, y1, h=0.05):
+    """Hai chân đế dọc + thanh ngang nối."""
+    return [box((0.07, y1 - y0, h), (s * X, (y0 + y1) / 2, h / 2)) for s in (-1, 1)] + [box((2 * X, 0.07, h), (0, y1 - 0.05, h / 2))]
+
+
+def incline_chest_press_machine(ps):
+    """Máy đẩy dốc: tay cầm trượt trên hai ray nghiêng, lắp đĩa hai bên."""
+    seat, pitch, X = 0.44, -40, 0.50
+    hips = V((0, -0.10, seat + 0.125))
+    up, fn = body_axes(pitch)
+    lo = hips + up * 0.345 + fn * 0.205
+    dr = V((0, -0.17, 1)).normalized()
+    at = lambda z: lo + dr * ((z - lo.z) / dr.z) + V((0, 0.02, 0))
+    st = incline_bench_parts(hips, pitch, seat) + side_frame(X, -0.55, 0.78)
+    for s in (-1, 1):
+        dx = V((s * X, 0, 0))
+        st += [beam(at(0.06) + dx, at(1.86) + dx, 0.05), beam(at(1.70) + dx, V((s * X, 0.70, 0.05)), 0.05)]
+    st.append(tube(at(1.86) + V((-X, 0, 0)), at(1.86) + V((X, 0, 0)), 0.024, 'frame'))
+    join('machine', st)
+    c = []
+    for s in (-1, 1):
+        c += [tube((s * X, 0, 0), (s * 0.23, 0, 0), 0.017, 'grip'), box((0.075, 0.085, 0.15), (s * X, 0.02, 0), 'stack'),
+              tube((s * X, 0.02, 0), (s * (X + 0.17), 0.02, 0), 0.022, 'chrome'), tube((s * (X + 0.07), 0.02, 0), (s * (X + 0.13), 0.02, 0), 0.17, 'stack', 32),
+              tube((s * (X + 0.068), 0.02, 0), (s * (X + 0.132), 0.02, 0), 0.085, 'gold', 32)]
+    c = join('press_arm', c)
+
+    def frame(f, t):
+        ps.torso(f, hips, pitch, spine=-4, head=8)
+        ps.sit(f, hips.y - 0.45, 0.23, 14)
+        g = lo + dr * (0.463 * t)
+        move(c, g, f)
+        for side, sx in SIDES:
+            ps.grip(side, sx, f, g + V((sx * 0.33, 0, 0)), (-sx, 0, 0), (sx * 0.8, 0.1, -0.7), scap=(0, 0.02 - 0.02 * t, -0.01))
+    return REP, frame
+
+
+def shoulder_press_machine(ps):
+    seat, back, X = 0.48, 0.13, 0.52
+    hips = V((0, back - 0.115, seat + 0.125))
+    lo, hi = V((0, hips.y - 0.07, hips.z + 0.53)), hips.z + 1.075
+    pv = V((0, 0.80, (lo.z + hi) / 2))
+    R = (lo - pv).length
+    a1 = math.asin((hi - pv.z) / R)
+    tw, up = tower(0, 1.06, 1.75)
+    join('machine', seat_back(back, seat, 0.66) + side_frame(X, -0.40, 0.90) + tw
+         + [box((0.06, 0.06, 0.72), (0, back + 0.10, 0.36)), box((0.08, 1.10, 0.05), (0, 0.40, 0.025)), tube((-X - 0.03, pv.y, pv.z), (X + 0.03, pv.y, pv.z), 0.026, 'chrome')]
+         + [box((0.07, 0.07, pv.z), (s * (X - 0.08), pv.y + 0.02, pv.z / 2)) for s in (-1, 1)])
+    stack = join('stack_up', up)
+    arm = []
+    for s in (-1, 1):  # tay đòn dọc -y, gốc ở trục xoay
+        arm += [box((0.045, R + 0.06, 0.045), (s * X, -R / 2, 0)), tube((s * (X + 0.02), -R, 0), (s * 0.23, -R, 0), 0.017, 'grip')]
+    arm = join('press_arm', arm)
+
+    def frame(f, t):
+        a = -a1 + 2 * a1 * t
+        m = Matrix.Translation(pv) @ Matrix.Rotation(-a, 4, 'X')
+        put(arm, m, f)
+        move(stack, (0, 0, 0.34 * t), f)
+        ps.torso(f, hips, -5, head=3)
+        ps.sit(f, hips.y - 0.45, 0.22, 14)
+        for side, sx in SIDES:
+            ps.grip(side, sx, f, m @ V((sx * 0.33, -R, 0)), (-sx, 0, 0), (sx * 0.8, -0.25, -0.7), scap=(0, 0, 0.055 * t))
+    return REP, frame
+
+
+def machine_lateral_raise(ps):
+    """Khuỷu gập 90 độ, đệm tì ngoài cánh tay; đòn xoay quanh trục vai."""
+    seat, back = 0.48, 0.13
+    hips = V((0, back - 0.115, seat + 0.125))
+    ps.torso(1, hips, -4)
+    sh = ps.shoulder('Left', 1, 1)
+    tw, up = tower(0, 0.72, 1.60)
+    join('machine', seat_back(back, seat, 0.56) + tw
+         + [box((0.08, 1.10, 0.05), (0, 0.18, 0.025)), box((0.50, 0.07, 0.05), (0, back - 0.30, 0.025)), box((0.07, 0.07, sh.z + 0.05), (0, 0.36, (sh.z + 0.05) / 2)),
+            box((0.52, 0.06, 0.07), (0, 0.36, sh.z)), box((0.06, 0.36, 0.06), (0, 0.54, sh.z))]
+         + [tube((s * sh.x, 0.36, sh.z), (s * sh.x, sh.y + 0.13, sh.z), 0.028, 'chrome') for s in (-1, 1)])
+    stack = join('stack_up', up)
+    arms = {}
+    for side, sx in SIDES:
+        o = sx * 0.105
+        arms[side] = join('lever_' + side, [
+            beam((0, 0.17, 0.02), (0, 0.17, -0.12), 0.042), beam((0, 0.17, -0.12), (o, 0.17, -0.24), 0.042), beam((o, 0.17, -0.24), (o, -0.36, -0.24), 0.034),
+            box((0.045, 0.17, 0.13), (sx * 0.078, -0.02, -0.225), 'pad'), tube((o, -0.362, -0.24), (0, -0.362, -0.24), 0.012, 'chrome', 8),
+            tube((0, -0.362, -0.30), (0, -0.362, -0.18), 0.016, 'grip')])
+
+    def frame(f, t):
+        ps.torso(f, hips, -4, head=2)
+        ps.sit(f, hips.y - 0.45, 0.20, 12)
+        a = rad(12 + 73 * t)
+        for side, sx in SIDES:
+            sc = (0, 0, 0.03 * t)
+            s0 = ps.shoulder(side, sx, f, sc)
+            m = Matrix.Translation(s0) @ Matrix.Rotation(-sx * a, 4, 'Y')
+            put(arms[side], m, f)
+            q = m.to_3x3()
+            ps.grip(side, sx, f, m @ V((0, -0.362, -0.24)), q @ V((0, 0, 1)), q @ V((0, 0.25, -1)), scap=sc, roll=1)
+        move(stack, (0, 0, 0.32 * t), f)
+    return REP, frame
+
+
+def smith_shoulder_press(ps):
+    seat, back = 0.48, 0.13
+    hips = V((0, back - 0.115, seat + 0.125))
+    by = hips.y - 0.165
+    st, bar = smith(by)
+    join('machine', st + seat_back(back, seat, 0.62) + [box((0.06, 0.06, 0.72), (0, back + 0.10, 0.36)), box((0.10, 0.80, 0.05), (0, back - 0.02, 0.025)),
+                                                     box((0.46, 0.07, 0.05), (0, back + 0.34, 0.025)), box((0.40, 0.07, 0.05), (0, back - 0.32, 0.025))])
+
+    def frame(f, t):
+        ps.torso(f, hips, -7, head=1)
+        ps.sit(f, hips.y - 0.45, 0.22, 14)
+        c = V((0, by, 1.165 + 0.49 * t))
+        move(bar, c, f)
+        for side, sx in SIDES:
+            ps.grip(side, sx, f, c + V((sx * 0.35, 0, 0)), (-sx, 0, 0), (sx * 0.8, -0.15, -0.7), scap=(0, -0.01, 0.055 * t))
+    return REP, frame
+
+
+def t_bar_row(ps):
+    """Đòn chốt một đầu sau lưng, đứng dạng chân hai bên; tay cầm nhô cao trên đòn để đĩa không chạm ngực."""
+    pv, L, H = V((0, 1.15, 0.08)), 1.36, 0.17
+    join('machine', [box((0.30, 0.30, 0.03), (0, pv.y + 0.03, 0.015)), box((0.07, 0.09, 0.09), (0, pv.y + 0.03, 0.07))])
+    bar = [tube((0, 0, 0), (0, -L - 0.42, 0), 0.015, 'chrome'), tube((0, -L - 0.13, 0), (0, -L - 0.42, 0), 0.025, 'chrome')]
+    for y, th in ((0.20, 0.045), (0.25, 0.045)):
+        bar += [tube((0, -L - y - th / 2, 0), (0, -L - y + th / 2, 0), 0.155, 'stack', 32), tube((0, -L - y - th / 2 - 0.0015, 0), (0, -L - y + th / 2 + 0.0015, 0), 0.078, 'gold', 32)]
+    bar += [box((0.05, 0.05, H), (0, -L, H / 2)), tube((-0.13, -L, H), (0.13, -L, H), 0.013, 'chrome')]
+    bar += [tube((k * 0.13, -L - 0.075, H), (k * 0.13, -L + 0.075, H), 0.017, 'grip') for k in (-1, 1)]
+    bar = join('barbell', bar)
+    a0, a1 = rad(14), rad(28)
+
+    def frame(f, t):
+        ps.torso(f, V((0, 0.24, 0.93)), 54 - 3 * t, spine=-4, head=-22)
+        for side, sx in SIDES:
+            ps.leg(side, sx, f, (sx * 0.24, 0.05, 0.074), (sx * 0.35, -1, 0), 14)
+        a = a0 + (a1 - a0) * t
+        m = Matrix.Translation(pv) @ Matrix.Rotation(-a, 4, 'X')
+        put(bar, m, f)
+        e = m.to_3x3() @ V((0, -1, 0))
+        for side, sx in SIDES:
+            ps.grip(side, sx, f, m @ V((sx * 0.13, -L, H)), e, (sx * 0.45, 0.9, 0.3), scap=(0, -0.03 + 0.07 * t, 0))
+    return REP, frame
+
+
+def machine_row(ps):
+    """Ngồi tựa ngực, kéo tay cầm đòn bẩy về hai bên sườn."""
+    seat = 0.48
+    hips = V((0, 0.13, seat + 0.125))
+    py, pz, R, X = -0.42, 0.15, 0.85, 0.45
+    fy = -1.02
+    st = [box((0.34, 0.36, 0.07), (0, hips.y + 0.02, seat - 0.035), 'pad'), box((0.07, 0.07, seat - 0.05), (0, hips.y, (seat - 0.05) / 2)),
+          box((0.24, 0.07, 0.42), (0, hips.y - 0.225, hips.z + 0.24), 'pad'), box((0.05, 0.05, 0.30), (0, hips.y - 0.285, hips.z + 0.20)),
+          beam((0, hips.y - 0.285, hips.z + 0.06), (0, hips.y - 0.285, 0.05), 0.05),
+          box((0.10, 1.50, 0.05), (0, -0.38, 0.025)), box((0.60, 0.07, 0.05), (0, 0.36, 0.025)), box((0.80, 0.07, 0.05), (0, py, 0.025)),
+          tube((-X - 0.02, py, pz), (X + 0.02, py, pz), 0.024, 'chrome')] + [box((0.05, 0.07, 0.14), (s * 0.34, py, 0.09)) for s in (-1, 1)]
+    tw, up = tower(0, fy, 1.55)
+    join('machine', st + tw)
+    stack = join('stack_up', up)
+    arm = []
+    for s in (-1, 1):
+        arm += [box((0.045, 0.045, R + 0.12), (s * X, 0, (R + 0.08) / 2)), tube((s * X, 0, R + 0.09), (s * 0.27, 0, R + 0.09), 0.013, 'chrome'),
+                tube((s * 0.28, 0, R + 0.09), (s * 0.28, 0, R - 0.08), 0.017, 'grip')]
+    arm = join('press_arm', arm)
+    a0, a1 = math.asin((-0.535 - py) / R), math.asin((-0.115 - py) / R)
+
+    def frame(f, t):
+        m = Matrix.Translation((0, py, pz)) @ Matrix.Rotation(-(a0 + (a1 - a0) * t), 4, 'X')
+        put(arm, m, f)
+        ps.torso(f, hips, 3, head=-3)
+        for side, sx in SIDES:
+            ps.leg(side, sx, f, (sx * 0.27, hips.y - 0.32, 0.074), (sx * 0.5, -0.3, 1), 22)
+            ps.grip(side, sx, f, m @ V((sx * 0.28, 0, R)), m.to_3x3() @ V((0, 0, 1)), (sx * (0.6 + 0.1 * t), 0.7, -0.6), scap=(0, -0.03 + 0.07 * t, 0))
+        move(stack, (0, 0, 0.36 * t), f)
+    return REP, frame
+
+
+def close_grip_pulldown(ps):
+    return lat_pulldown(ps, close=True)
+
+
+def assisted_pull_up(ps):
+    return pull_up(ps, assist=True)
+
+
+def db_shrug(ps):
+    dbs = dumbbells(L=0.31, r=0.060)
+
+    def frame(f, t):
+        ps.torso(f, V((0, 0.0, 0.998)), 3, head=-2)
+        ps.stand(f, 0, 0.13)
+        for side, sx in SIDES:
+            g = ps.arm(side, sx, f, (sx * 0.20, 0.03, -1), (sx * 0.10, -0.14, -1), (0, -1, 0), scap=(-0.010 * t, 0.005, -0.012 + 0.082 * t))
+            held(dbs[side], g, (0, -1, 0), f)
+    return [(0.4, 0, 0), (0.8, 0, 1), (0.7, 1, 1), (1.2, 1, 0)], frame
+
+
+def smith_shrug(ps):
+    by = -0.165
+    st, bar = smith(by)
+    join('machine', st)
+
+    def frame(f, t):
+        ps.torso(f, V((0, 0.0, 0.998)), 4, head=-3)
+        ps.stand(f, 0, 0.13)
+        c = V((0, by, 0.795 + 0.078 * t))
+        move(bar, c, f)
+        for side, sx in SIDES:
+            ps.grip(side, sx, f, c + V((sx * 0.29, 0, 0)), (-sx, 0, 0), (sx * 0.6, 1, 0), scap=(-0.010 * t, 0, -0.012 + 0.082 * t))
+    return [(0.4, 0, 0), (0.8, 0, 1), (0.7, 1, 1), (1.2, 1, 0)], frame
+
+
+def bar_curl(ps, place, tilt, x=0.17, y=0.0, a0=24, a1=132):
+    """Đứng cuốn thanh hai tay; place(f, c, d, up) đặt thanh theo tâm hai tay."""
+    def frame(f, t):
+        ps.torso(f, V((0, y + 0.005, 0.999)), 2, head=0)
+        ps.stand(f, y, 0.13)
+        a = rad(a0 + (a1 - a0) * t)
+        d0, up = V((0, -math.sin(a), -math.cos(a))), V((0, -math.cos(a), math.sin(a)))
+        c, el = V((0, 0, 0)), {}
+        for side, sx in SIDES:
+            s0 = ps.shoulder(side, sx, f)
+            l1, l2 = ps.lens(side)
+            el[side] = s0 + V((sx * 0.06, -0.02 - 0.12 * t, -1)).normalized() * l1
+            d = (d0 + V((-sx * 0.12, 0, 0))).normalized()
+            g = ps.grip_at(side, el[side] + d * l2, (V((sx, 0, 0)) + up * tilt).normalized(), d)
+            c += V((0, g.y, g.z)) / 2
+        for side, sx in SIDES:
+            ps.grip(side, sx, f, c + V((sx * x, 0, 0)), V((sx, 0, 0)) + up * tilt, (sx * 0.15, 1, -0.6), roll=1)
+        place(f, c, d0, up)
+    return frame
+
+
+def ez_bar_curl(ps):
+    ez = ez_bar()
+
+    def place(f, c, d, up):
+        x, y = V((1, 0, 0)), -up
+        put(ez, Matrix.Translation(c) @ Matrix((x, y, x.cross(y))).transposed().to_4x4(), f)
+    return REP, bar_curl(ps, place, 0.26)
+
+
+def cable_curl(ps):
+    pul = V((0, -0.50, 0.14))
+    tw, up_ = tower(0, -0.70, 1.90)
+    join('machine', tw + [pulley(pul), box((0.05, 0.16, 0.06), (0, pul.y - 0.07, pul.z))])
+    stack, wire = join('stack_up', up_), line('wire')
+    h = join('bar_handle', [tube((-0.25, 0, 0), (0.25, 0, 0), 0.014, 'chrome')]
+             + [tube((s * 0.07, 0, 0), (0, 0, 0.08), 0.006, 'chrome', 8) for s in (-1, 1)]
+             + [tube((s * 0.23, 0, 0), (s * 0.10, 0, 0), 0.017, 'grip') for s in (-1, 1)])
+    ln = {}
+
+    def place(f, c, d, up):
+        v = (pul - c).normalized()
+        put(h, Matrix.Translation(c) @ align(v), f)
+        stretch(wire, pul, c + v * 0.08, f)
+        n = (pul - c).length
+        move(stack, (0, 0, max(0, n - ln.setdefault('a', n))), f)
+    return REP, bar_curl(ps, place, 0.0, y=0.14)
+
+
+def dip_machine(ps):
+    seat, back, X = 0.48, 0.13, 0.42
+    hips = V((0, back - 0.115, seat + 0.125))
+    pv, R = V((0, 0.66, 0.60)), 0.68
+    tw, up = tower(0, 0.96, 1.55)
+    join('machine', seat_back(back, seat, 0.62) + side_frame(X, -0.30, 0.80) + tw
+         + [box((0.06, 0.06, 0.72), (0, back + 0.10, 0.36)), box((0.08, 1.00, 0.05), (0, 0.32, 0.025)), tube((-X - 0.03, pv.y, pv.z), (X + 0.03, pv.y, pv.z), 0.026, 'chrome')]
+         + [box((0.06, 0.07, pv.z), (s * (X - 0.09), pv.y + 0.02, pv.z / 2)) for s in (-1, 1)])
+    stack = join('stack_up', up)
+    arm = []
+    for s in (-1, 1):
+        arm += [box((0.042, R - 0.06, 0.042), (s * X, -(R - 0.09) / 2, 0)), tube((s * X, -R + 0.10, 0), (s * 0.29, -R + 0.10, 0), 0.015, 'chrome'),
+                tube((s * 0.29, -R + 0.11, 0), (s * 0.29, -R - 0.08, 0), 0.017, 'grip')]
+    arm = join('press_arm', arm)
+    a0, a1 = math.asin((0.775 - pv.z) / R), math.asin((0.405 - pv.z) / R)
+
+    def frame(f, t):
+        a = a0 + (a1 - a0) * t
+        m = Matrix.Translation(pv) @ Matrix.Rotation(-a, 4, 'X')
+        put(arm, m, f)
+        move(stack, (0, 0, 0.32 * t), f)
+        ps.torso(f, hips, -2 + 6 * t, head=2 - 4 * t)
+        ps.sit(f, hips.y - 0.45, 0.20, 12)
+        for side, sx in SIDES:
+            ps.grip(side, sx, f, m @ V((sx * 0.29, -R, 0)), m.to_3x3() @ V((0, -1, 0)), (sx * 0.35, 1, 0.15), scap=(0, 0, 0.025 * (1 - t) - 0.015 * t))
+    return REP, frame
+
+
 EXERCISES = {f.__name__: f for f in (chest_press_machine, cable_fly, reverse_pec_deck, pull_up, cable_row, smith_row,
                                      face_pull, smith_bench, triceps_pushdown, leg_press,
                                      calf_raise, bench_press, smith_incline_bench, incline_db_press, db_shoulder_press, copenhagen,
@@ -1524,7 +1868,11 @@ EXERCISES = {f.__name__: f for f in (chest_press_machine, cable_fly, reverse_pec
                                      lat_pulldown, ohp, chest_supported_row, rear_delt_fly, push_up, arnold_press,
                                      db_bench, dip, barbell_row, skull_crusher, incline_db_curl,
                                      one_arm_db_row, straight_arm_pulldown, preacher_curl, cable_lateral_raise, close_grip_bench,
-                                     side_plank, dead_bug, single_leg_glute_bridge, nordic, adductor_squeeze)}
+                                     side_plank, dead_bug, single_leg_glute_bridge, nordic, adductor_squeeze,
+                                     smith_close_grip, low_cable_fly, db_fly, incline_chest_press_machine, shoulder_press_machine,
+                                     machine_lateral_raise, smith_shoulder_press,
+                                     t_bar_row, machine_row, close_grip_pulldown, assisted_pull_up, db_shrug, smith_shrug,
+                                     ez_bar_curl, cable_curl, dip_machine)}
 
 
 # ---------------------------------------------------------------- xuất + ảnh thử

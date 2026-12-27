@@ -13,6 +13,8 @@ const ANIMATED = new Set([
   'db_bench', 'dip', 'barbell_row', 'skull_crusher', 'incline_db_curl',
   'one_arm_db_row', 'straight_arm_pulldown', 'preacher_curl', 'cable_lateral_raise', 'close_grip_bench',
   'side_plank', 'dead_bug', 'single_leg_glute_bridge', 'nordic', 'adductor_squeeze',
+  'smith_close_grip', 'low_cable_fly', 'db_fly', 'incline_chest_press_machine', 'shoulder_press_machine', 'machine_lateral_raise', 'smith_shoulder_press',
+  't_bar_row', 'machine_row', 'close_grip_pulldown', 'assisted_pull_up', 'db_shrug', 'smith_shrug', 'ez_bar_curl', 'cable_curl', 'dip_machine',
 ])
 
 export const BODY_URL = `${import.meta.env.BASE_URL}models/body.glb`
@@ -66,6 +68,22 @@ const VIEWS: Record<string, View> = {
   single_leg_glute_bridge: { position: [2.9, 0.9, 1.6], target: [0, 0.35, 0] },
   nordic: { position: [3.0, 1.4, -2.0], target: [0, 0.6, 0.15] },
   adductor_squeeze: { position: [0.9, 1.2, 2.5], target: [0, 0.3, 0.05] },
+  smith_close_grip: { position: [3.2, 2.0, 2.4], target: [0, 0.8, 0] },
+  low_cable_fly: { position: [1.2, 1.7, 4.9], target: [0, 1.0, 0] },
+  db_fly: { position: [2.1, 1.9, 2.9], target: [0, 0.65, -0.05] },
+  incline_chest_press_machine: { position: [2.5, 1.7, 3.2], target: [0, 0.9, 0] },
+  shoulder_press_machine: { position: [2.3, 1.7, 3.6], target: [0, 0.95, -0.15] },
+  machine_lateral_raise: { position: [1.5, 1.7, 3.2], target: [0, 0.85, 0] },
+  smith_shoulder_press: { position: [2.1, 1.7, 3.6], target: [0, 1.0, 0] },
+  t_bar_row: { position: [2.8, 1.9, -2.8], target: [0, 0.75, -0.2] },
+  machine_row: { position: [2.6, 1.8, -2.9], target: [0, 0.8, 0.25] },
+  close_grip_pulldown: { position: [1.9, 1.8, -3.9], target: [0, 1.1, 0.2] },
+  assisted_pull_up: { position: [2.1, 1.8, -4.2], target: [-0.1, 1.15, 0] },
+  db_shrug: { position: [1.7, 1.6, -3.1], target: [0, 0.95, 0] },
+  smith_shrug: { position: [1.8, 1.7, -3.7], target: [0, 1.0, 0] },
+  ez_bar_curl: { position: [1.8, 1.5, 3.1], target: [0, 0.95, 0] },
+  cable_curl: { position: [3.1, 1.6, 2.1], target: [0, 0.95, 0.2] },
+  dip_machine: { position: [3.2, 1.6, 1.8], target: [0, 0.75, -0.2] },
 }
 export const viewFor = (exerciseId: string): View => VIEWS[exerciseId] ?? DEFAULT_VIEW
 
