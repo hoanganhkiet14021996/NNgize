@@ -9,6 +9,7 @@ const ANIMATED = new Set([
   'chest_press_machine', 'cable_fly', 'reverse_pec_deck', 'pull_up', 'cable_row', 'smith_row', 'face_pull', 'smith_bench', 'triceps_pushdown', 'leg_press',
   'calf_raise', 'bench_press', 'smith_incline_bench', 'db_shoulder_press', 'copenhagen', 'single_leg_balance',
   'goblet_squat', 'lateral_raise', 'biceps_curl', 'hammer_curl', 'rdl', 'incline_db_press', 'triceps_overhead', 'db_triceps_overhead',
+  'lat_pulldown', 'ohp', 'chest_supported_row', 'rear_delt_fly', 'push_up', 'arnold_press',
 ])
 
 export const BODY_URL = `${import.meta.env.BASE_URL}models/body.glb`
@@ -41,6 +42,12 @@ const VIEWS: Record<string, View> = {
   rdl: { position: [3.2, 1.5, -2.1], target: [0, 0.8, 0] },
   triceps_overhead: { position: [3.7, 1.6, 0.9], target: [0, 1.0, -0.2] },
   db_triceps_overhead: { position: [2.5, 1.8, -2.5], target: [0, 1.1, 0] },
+  lat_pulldown: { position: [1.9, 1.8, -3.9], target: [0, 1.1, 0.2] },
+  ohp: { position: [1.9, 1.7, 4.2], target: [0, 1.15, 0] },
+  chest_supported_row: { position: [2.2, 1.8, -2.4], target: [0, 0.75, -0.05] },
+  rear_delt_fly: { position: [1.8, 1.9, -3.0], target: [0, 0.85, 0] },
+  push_up: { position: [2.5, 1.1, 2.3], target: [0, 0.3, -0.05] },
+  arnold_press: { position: [1.6, 1.5, 3.3], target: [0, 0.9, 0] },
 }
 export const viewFor = (exerciseId: string): View => VIEWS[exerciseId] ?? DEFAULT_VIEW
 
