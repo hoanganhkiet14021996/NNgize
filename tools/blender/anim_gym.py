@@ -180,8 +180,8 @@ class Poser:
             self.hand[side] = (basis(across, fing), sgn, centre - w)
         self.fingers(80, 55)
 
-    def fingers(self, deg, thumb):
-        for side, _ in SIDES:
+    def fingers(self, deg, thumb, sides=('Left', 'Right')):
+        for side in sides:
             for fn in ('Index', 'Middle', 'Ring', 'Pinky', 'Thumb'):
                 for k in (1, 2, 3):
                     if fn == 'Thumb' and k == 1:
@@ -743,7 +743,7 @@ def calf_raise(ps):
     return [(0.4, 0, 0), (1.0, 0, 1), (0.6, 1, 1), (1.5, 1, 0)], frame
 
 
-def bench_press(ps):
+def bench_press(ps, x=0.36, lo=(0.30, 0.785), hi=(0.385, 1.15), pole=(0.8, -0.35, -0.7)):
     top, hy = 0.45, -0.24
     st = [box((0.30, 1.22, 0.08), (0, hy + 0.43, top - 0.04), 'pad'), box((0.10, 1.05, 0.05), (0, hy + 0.42, top - 0.10)),
           box((0.40, 0.07, 0.05), (0, hy, 0.025)), box((0.06, 0.06, top - 0.10), (0, hy, (top - 0.10) / 2)),
@@ -757,10 +757,10 @@ def bench_press(ps):
     def frame(f, t):
         ps.torso(f, V((0, hy, top + 0.115)), -90, spine=-5, head=8)
         ps.sit(f, hy - 0.36, 0.24, 14)
-        c = lerp((0, hy + 0.30, 0.785), (0, hy + 0.385, 1.15), t)
+        c = lerp((0, hy + lo[0], lo[1]), (0, hy + hi[0], hi[1]), t)
         move(bar, c, f)
         for side, sx in SIDES:
-            ps.grip(side, sx, f, c + V((sx * 0.36, 0, 0)), (-sx, 0, 0), (sx * 0.8, -0.35, -0.7), scap=(0, 0.02, -0.01))
+            ps.grip(side, sx, f, c + V((sx * x, 0, 0)), (-sx, 0, 0), (sx * pole[0], pole[1], pole[2]), scap=(0, 0.02, -0.01))
     return PRESS, frame
 
 
@@ -1150,12 +1150,255 @@ def arnold_press(ps):
     return [(0.4, 0, 0), (1.5, 0, 1), (0.35, 1, 1), (1.8, 1, 0)], frame
 
 
+# ---------------------------------------------------------------- đợt 4: thân trên
+def flat_bench(top, hy):
+    return [box((0.30, 1.22, 0.08), (0, hy + 0.43, top - 0.04), 'pad'), box((0.10, 1.05, 0.05), (0, hy + 0.42, top - 0.10)),
+            box((0.40, 0.07, 0.05), (0, hy, 0.025)), box((0.06, 0.06, top - 0.10), (0, hy, (top - 0.10) / 2)),
+            box((0.06, 0.06, top - 0.10), (0, hy + 0.85, (top - 0.10) / 2)), box((0.40, 0.07, 0.05), (0, hy + 0.85, 0.025)),
+            box((0.06, 0.85, 0.05), (0, hy + 0.42, 0.025))]
+
+
+def db_bench(ps):
+    top, hy = 0.45, -0.24
+    join('machine', flat_bench(top, hy))
+    dbs = dumbbells(L=0.28, r=0.050)
+
+    def frame(f, t):
+        ps.torso(f, V((0, hy, top + 0.115)), -90, spine=-5, head=8)
+        ps.sit(f, hy - 0.36, 0.24, 14)
+        for side, sx in SIDES:
+            g = V((sx * (0.20 + 0.22 * (1 - t) ** 0.8), hy + 0.33 + 0.07 * t, 0.755 + 0.428 * t))
+            th = V((-sx, -0.30 * (1 - t), 0)).normalized()
+            ps.grip(side, sx, f, g, th, (sx * 0.85, -0.45, -0.7), scap=(0, 0.02 - 0.02 * t, -0.01))
+            held(dbs[side], g, th, f)
+    return PRESS, frame
+
+
+def dip(ps):
+    X, Z = 0.295, 1.18
+    st = []
+    for s in (-1, 1):
+        st += [tube((s * X, -0.42, Z), (s * X, 0.46, Z), 0.019, 'chrome'), tube((s * X, -0.13, Z), (s * X, 0.09, Z), 0.023, 'grip'),
+               box((0.06, 0.06, Z), (s * X, 0.46, Z / 2)), box((0.06, 0.06, Z), (s * X, -0.42, Z / 2)), box((0.07, 1.10, 0.05), (s * X, 0.02, 0.025))]
+    st += [box((2 * X, 0.06, 0.06), (0, 0.46, 0.14))]
+    join('machine', st)
+
+    def frame(f, t):
+        lean = 27 - 17 * t
+        sy = -0.115 + 0.075 * t  # vai: hạ xuống thì đưa ra trước tay
+        hips = V((0, sy + 0.46 * math.sin(rad(lean)), 1.140 + 0.258 * t))
+        ps.torso(f, hips, lean, spine=3 * (1 - t), head=-lean * 0.6)
+        for side, sx in SIDES:
+            hip = hips + V((sx * 0.09, 0, -0.04))
+            ps.leg(side, sx, f, hip + V((0, 0.36, -0.56)), (sx * 0.1, -1, -0.2), 0, 62)
+            ps.grip(side, sx, f, (sx * X, -0.02, Z), (0, -1, 0), (sx * 0.35, 1, 0.1), scap=(0, 0.01 * (1 - t), 0.03 * (1 - t) - 0.02 * t))
+    return PRESS, frame
+
+
+def barbell_row(ps):
+    bar = join('barbell', barbell('bar'))
+
+    def frame(f, t):
+        ps.torso(f, V((0, 0.24, 0.93)), 58 - 3 * t, spine=-4, head=-22)
+        ps.stand(f, 0.06, 0.15, 8)
+        c = lerp((0, -0.155, 0.518), (0, -0.055, 0.872), t)
+        move(bar, c, f)
+        for side, sx in SIDES:
+            ps.grip(side, sx, f, c + V((sx * 0.30, 0, 0)), (-sx, 0, 0), (sx * 0.5, 0.9, 0.5), scap=(0, -0.03 + 0.07 * t, 0))
+    return REP, frame
+
+
+def ez_bar():
+    pts = [(0, -0.012), (0.045, -0.012), (0.110, 0.016), (0.230, -0.016), (0.285, 0.0), (0.60, 0.0)]  # đòn EZ
+    ez = []
+    for s in (-1, 1):
+        ez += [tube((s * a[0], a[1], 0), (s * b[0], b[1], 0), 0.0145, 'grip' if b[0] < 0.3 else 'chrome') for a, b in zip(pts, pts[1:])]
+        ez += [tube((s * 0.36, 0, 0), (s * 0.60, 0, 0), 0.022, 'chrome'), tube((s * 0.40, 0, 0), (s * 0.445, 0, 0), 0.115, 'stack', 32),
+               tube((s * 0.3985, 0, 0), (s * 0.4465, 0, 0), 0.058, 'gold', 32)]
+    return join('ez_bar', ez)
+
+
+def skull_crusher(ps):
+    top, hy = 0.45, -0.24
+    join('machine', flat_bench(top, hy))
+    ez = ez_bar()
+
+    def frame(f, t):
+        ps.torso(f, V((0, hy, top + 0.115)), -90, spine=-5, head=6)
+        ps.sit(f, hy - 0.36, 0.24, 14)
+        u0 = 20 - 6 * t  # cánh tay trên gần như đứng yên, hơi ngả về đầu
+        a = rad(u0 + 100 - 92 * t)
+        fwd = V((0, math.sin(a), math.cos(a)))
+        c = V((0, 0, 0))
+        for side, sx in SIDES:
+            sh = ps.shoulder(side, sx, f, (0, 0, 0.01))
+            l1, l2 = ps.lens(side)
+            el = sh + V((-sx * 0.03, math.sin(rad(u0)), math.cos(rad(u0)))).normalized() * l1
+            d = (fwd + V((-sx * 0.09, 0, 0))).normalized()
+            th = V((-sx, 0, 0)) + fwd * 0.26
+            g = ps.grip_at(side, el + d * l2, th.normalized(), d)
+            c += V((0, g.y, g.z)) / 2
+        for side, sx in SIDES:
+            ps.grip(side, sx, f, c + V((sx * 0.17, 0, 0)), V((-sx, 0, 0)) + fwd * 0.26, (0, -0.6, 1) if t < 0.9 else (0, -1, 0.3), scap=(0, 0, 0.01))
+        x = V((1, 0, 0))
+        put(ez, Matrix.Translation(c) @ Matrix((x, fwd, x.cross(fwd))).transposed().to_4x4(), f)
+    return PRESS, frame
+
+
+def incline_db_curl(ps):
+    pitch, seat = -42, 0.50
+    hips = V((0, -0.10, seat + 0.125))
+    join('machine', incline_bench_parts(hips, pitch, seat))
+    dbs = dumbbells(L=0.25, r=0.045)
+
+    def frame(f, t):
+        ps.torso(f, hips, pitch, head=14)
+        ps.sit(f, hips.y - 0.45, 0.22, 14)
+        a = rad(8 + 122 * t)
+        for side, sx in SIDES:
+            d = V((sx * 0.10, -math.sin(a), -math.cos(a))).normalized()
+            th = V((sx, 0, 0))
+            th = (th - d * th.dot(d)).normalized()
+            g = ps.arm(side, sx, f, (sx * 0.20, 0.06 - 0.10 * t, -1), d, th)
+            held(dbs[side], g, th, f)
+    return REP, frame
+
+
+# ---------------------------------------------------------------- đợt 5: thân trên
+def close_grip_bench(ps):
+    return bench_press(ps, x=0.19, lo=(0.27, 0.785), hi=(0.39, 1.163), pole=(0.30, -0.8, -0.6))
+
+
+def straight_arm_pulldown(ps):
+    pul = V((0, -0.56, 1.96))
+    tw, up = tower(0, -0.72, 2.08)
+    join('machine', tw + [pulley(pul), box((0.05, 0.16, 0.06), (0, pul.y - 0.08, pul.z + 0.04))])
+    stack, wire = join('stack_up', up), line('wire')
+    h = join('bar_handle', [tube((-0.29, 0, 0), (0.29, 0, 0), 0.014, 'chrome')]
+             + [tube((s * 0.09, 0, 0), (0, 0, 0.08), 0.006, 'chrome', 8) for s in (-1, 1)]
+             + [tube((s * 0.27, 0, 0), (s * 0.14, 0, 0), 0.017, 'grip') for s in (-1, 1)])
+    ln = {}
+
+    def frame(f, t):
+        ps.torso(f, V((0, 0.44, 0.965)), 27 - 7 * t, spine=-3, head=-14)
+        ps.stand(f, 0.36, 0.14)
+        a = rad(112 - 102 * t)
+        b = a + rad(14)  # khuỷu hơi cong, giữ nguyên suốt động tác
+        c, gs = V((0, 0, 0)), {}
+        for side, sx in SIDES:
+            sc = (0, -0.01, 0.03 * (1 - t) - 0.015 * t)
+            sh = ps.shoulder(side, sx, f, sc)
+            l1, l2 = ps.lens(side)
+            el = sh + V((sx * 0.06, -math.sin(a), -math.cos(a))).normalized() * l1
+            d = V((-sx * 0.05, -math.sin(b), -math.cos(b))).normalized()
+            g = ps.grip_at(side, el + d * l2, V((-sx, 0, 0)), d)
+            gs[side] = (el - (sh + el + d * l2) / 2, sc)
+            c += V((0, g.y, g.z)) / 2
+        for side, sx in SIDES:
+            ps.grip(side, sx, f, c + V((sx * 0.205, 0, 0)), (-sx, 0, 0), gs[side][0], scap=gs[side][1])
+        d = (pul - c).normalized()
+        put(h, Matrix.Translation(c) @ align(d), f)
+        stretch(wire, pul, c + d * 0.08, f)
+        n = (pul - c).length
+        move(stack, (0, 0, max(0, n - ln.setdefault('a', n))), f)
+    return REP, frame
+
+
+def preacher_curl(ps):
+    seat, lean, tilt = 0.48, 20, 52
+    hips = V((0, 0.22, seat + 0.125))
+    sc = (0, -0.035, 0.01)
+    ps.torso(1, hips, lean, spine=4, head=-6)
+    sh = ps.shoulder('Left', 1, 1, sc)
+    sh.x = 0
+    ut = V((0, -math.sin(rad(tilt)), -math.cos(rad(tilt))))
+    n = V((0, math.cos(rad(tilt)), -math.sin(rad(tilt))))
+    c = sh + ut * 0.33 + n * 0.082
+    b = c + n * 0.03
+    join('machine', [box((0.54, 0.055, 0.32), c, 'pad', rad(-tilt)), box((0.06, 0.06, b.z), (0, b.y, b.z / 2)),
+                     box((0.36, 0.34, 0.07), (0, hips.y + 0.01, seat - 0.035), 'pad'), box((0.07, 0.07, seat - 0.05), (0, hips.y + 0.03, (seat - 0.05) / 2)),
+                     box((0.08, hips.y + 0.10 - b.y + 0.10, 0.05), (0, (hips.y + 0.10 + b.y) / 2, 0.025)),
+                     box((0.44, 0.07, 0.05), (0, b.y, 0.025)), box((0.44, 0.07, 0.05), (0, hips.y + 0.14, 0.025))])
+    ez = ez_bar()
+
+    def frame(f, t):
+        ps.torso(f, hips, lean, spine=4, head=-6)
+        ps.sit(f, hips.y - 0.47, 0.25, 12)
+        a = rad(tilt + 10 + 95 * t)
+        d0 = V((0, -math.sin(a), -math.cos(a)))
+        up = V((0, -math.cos(a), math.sin(a)))
+        c, el = V((0, 0, 0)), {}
+        for side, sx in SIDES:
+            s0 = ps.shoulder(side, sx, f, sc)
+            l1, l2 = ps.lens(side)
+            el[side] = s0 + (ut + V((-sx * 0.05, 0, 0))).normalized() * l1
+            d = (d0 + V((-sx * 0.05, 0, 0))).normalized()
+            g = ps.grip_at(side, el[side] + d * l2, (V((sx, 0, 0)) + up * 0.26).normalized(), d)
+            c += V((0, g.y, g.z)) / 2
+        for side, sx in SIDES:
+            ps.grip(side, sx, f, c + V((sx * 0.17, 0, 0)), V((sx, 0, 0)) + up * 0.26, ut * 1.0 + n * 0.8, scap=sc)
+        x, y = V((1, 0, 0)), -up
+        put(ez, Matrix.Translation(c) @ Matrix((x, y, x.cross(y))).transposed().to_4x4(), f)
+    return REP, frame
+
+
+def cable_lateral_raise(ps):
+    """Tay trái dang, cáp thấp ở bên phải chạy ngang trước đùi."""
+    tx, ty = -0.94, -0.20
+    pul = V((tx + 0.29, ty, 0.17))
+    tw, up = tower(tx, ty, 2.0)
+    join('machine', tw + [pulley(pul, 'Y'), box((0.14, 0.05, 0.05), (pul.x - 0.07, ty, pul.z))])
+    stack, wire, h = join('stack_up', up), line('wire'), d_handle('d_handle')
+    ln = {}
+
+    def frame(f, t):
+        ps.torso(f, V((0, 0.02, 0.996)), 5, head=-3)
+        ps.stand(f, 0, 0.14)
+        a, b = rad(9 + 74 * t), rad(-13 + 91 * t)
+        d = V((math.sin(b), -0.42 + 0.10 * t, -math.cos(b))).normalized()
+        th = V((0, -1, 0)).lerp(V((-0.3, -1, 0)), t)
+        th = (th - d * th.dot(d)).normalized()
+        g = ps.arm('Left', 1, f, (math.sin(a), -0.12, -math.cos(a)), d, th, scap=(0, 0, 0.035 * t))
+        ps.arm('Right', -1, f, (-0.20, 0.03, -1), (-0.08, -0.16, -1), (0, -1, 0))
+        m = Matrix.Translation(g) @ basis(th, pul - g).to_4x4()
+        put(h, m, f)
+        e = m @ V((0, 0.13, 0))
+        stretch(wire, pul, e, f)
+        n = (pul - e).length
+        move(stack, (0, 0, max(0, n - ln.setdefault('a', n))), f)
+    return REP, frame
+
+
+def one_arm_db_row(ps):
+    """Tay trái kéo; gối + tay phải tựa ghế."""
+    top, bx, by = 0.45, -0.15, 0.20
+    join('machine', [box((0.30, 1.30, 0.08), (bx, by, top - 0.04), 'pad'), box((0.10, 1.10, 0.05), (bx, by, top - 0.10)), box((0.06, 0.90, 0.05), (bx, by, 0.025))]
+         + [box((0.40, 0.07, 0.05), (bx, by + s * 0.45, 0.025)) for s in (-1, 1)] + [box((0.06, 0.06, top - 0.10), (bx, by + s * 0.45, (top - 0.10) / 2)) for s in (-1, 1)])
+    db = dumbbell('dumbbell', L=0.30, r=0.056)
+    ps.fingers(6, 8, ('Right',))
+
+    def frame(f, t):
+        ps.torso(f, V((-0.02, 0.32, 0.945)), 81, spine=-3, head=-28)
+        ps.leg('Left', 1, f, (0.20, 0.36, 0.074), (0.3, -1, 0), 10)
+        ps.leg('Right', -1, f, (-0.14, 0.72, top + 0.085), (0, -0.7, -1), foot_pitch=150)
+        ps.grip('Right', -1, f, (-0.20, -0.17, top + 0.004), (1, 0, 0), (-0.6, 0.8, 0.2), fing=(-0.10, -1, -0.10))
+        u = V((0.05, -0.02, -1)).lerp(V((0.24, 0.94, 0.06)), t)
+        d = V((0.03, -0.24 + 0.14 * t, -1)).normalized()
+        th = V((0, -1, 0))
+        th = (th - d * th.dot(d)).normalized()
+        g = ps.arm('Left', 1, f, u, d, th, scap=(0, -0.035 + 0.075 * t, 0))
+        held(db, g, th, f)
+    return REP, frame
+
+
 EXERCISES = {f.__name__: f for f in (chest_press_machine, cable_fly, reverse_pec_deck, pull_up, cable_row, smith_row,
                                      face_pull, smith_bench, triceps_pushdown, leg_press,
                                      calf_raise, bench_press, smith_incline_bench, incline_db_press, db_shoulder_press, copenhagen,
                                      single_leg_balance, goblet_squat, lateral_raise, biceps_curl, hammer_curl, rdl,
                                      triceps_overhead, db_triceps_overhead,
-                                     lat_pulldown, ohp, chest_supported_row, rear_delt_fly, push_up, arnold_press)}
+                                     lat_pulldown, ohp, chest_supported_row, rear_delt_fly, push_up, arnold_press,
+                                     db_bench, dip, barbell_row, skull_crusher, incline_db_curl,
+                                     one_arm_db_row, straight_arm_pulldown, preacher_curl, cable_lateral_raise, close_grip_bench)}
 
 
 # ---------------------------------------------------------------- xuất + ảnh thử
