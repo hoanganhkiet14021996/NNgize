@@ -12,6 +12,7 @@ const ANIMATED = new Set([
   'lat_pulldown', 'ohp', 'chest_supported_row', 'rear_delt_fly', 'push_up', 'arnold_press',
   'db_bench', 'dip', 'barbell_row', 'skull_crusher', 'incline_db_curl',
   'one_arm_db_row', 'straight_arm_pulldown', 'preacher_curl', 'cable_lateral_raise', 'close_grip_bench',
+  'side_plank', 'dead_bug', 'single_leg_glute_bridge', 'nordic', 'adductor_squeeze',
 ])
 
 export const BODY_URL = `${import.meta.env.BASE_URL}models/body.glb`
@@ -60,6 +61,11 @@ const VIEWS: Record<string, View> = {
   preacher_curl: { position: [2.2, 1.8, 2.3], target: [0, 0.75, 0.05] },
   cable_lateral_raise: { position: [0.9, 1.6, 4.4], target: [-0.12, 0.95, 0] },
   close_grip_bench: { position: [3.2, 1.8, 2.0], target: [0, 0.65, -0.05] },
+  side_plank: { position: [1.0, 1.4, 3.7], target: [0.25, 0.3, 0] },
+  dead_bug: { position: [3.3, 2.1, 2.2], target: [0, 0.35, 0] },
+  single_leg_glute_bridge: { position: [2.9, 0.9, 1.6], target: [0, 0.35, 0] },
+  nordic: { position: [3.0, 1.4, -2.0], target: [0, 0.6, 0.15] },
+  adductor_squeeze: { position: [0.9, 1.2, 2.5], target: [0, 0.3, 0.05] },
 }
 export const viewFor = (exerciseId: string): View => VIEWS[exerciseId] ?? DEFAULT_VIEW
 

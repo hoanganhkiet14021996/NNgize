@@ -291,7 +291,7 @@ class Poser:
         self.set(f'{side}Hand', hm, f)
         return el
 
-    def arm(self, side, sx, f, u, d, thumb, scap=(0, 0, 0)):
+    def arm(self, side, sx, f, u, d, thumb, scap=(0, 0, 0), roll=0.5):
         """Đặt tay theo hướng: u = cánh tay trên, d = cẳng tay. Trả về điểm cầm."""
         sh = self.shoulder(side, sx, f, scap)
         l1, l2 = self.lens(side)
@@ -299,7 +299,7 @@ class Poser:
         d = V(d).normalized()
         wr = el + d * l2
         g = self.grip_at(side, wr, V(thumb), d)
-        self.grip(side, sx, f, g, thumb, el - (sh + wr) / 2, scap=scap)
+        self.grip(side, sx, f, g, thumb, el - (sh + wr) / 2, scap=scap, roll=roll)
         return g
 
     def anchor(self, p, bone='Spine2'):
@@ -1391,6 +1391,131 @@ def one_arm_db_row(ps):
     return REP, frame
 
 
+# ---------------------------------------------------------------- đợt 6: core + háng
+MAT_Z = 0.012
+
+
+def floor_mat(w, l, x=0.0, y=0.0):
+    return join('machine', [box((w, l, MAT_Z), (x, y, MAT_Z / 2), 'grip')])
+
+
+def floor_arms(ps, f, y):
+    """Nằm ngửa, hai tay duỗi dọc người, lòng bàn tay úp sàn."""
+    for side, sx in SIDES:
+        ps.grip(side, sx, f, (sx * 0.36, y, MAT_Z + 0.022), (-sx, 0, 0), (sx, 0, -0.15), fing=(sx * 0.08, -1, 0))
+
+
+def side_plank(ps):
+    """Nằm nghiêng bên phải, khuỷu phải chống sàn, hai chân chồng nhau; nâng hông tới khi người thẳng."""
+    floor_mat(1.95, 0.62, 0.32, -0.08)
+    el = V((-0.45, 0.0, 0.05))
+    l1, _ = ps.lens('Right')
+    rh = ps.rp('Hips')
+
+    def pose(up_deg):
+        R = Matrix.Rotation(rad(-(90 - up_deg)), 3, 'Y')
+        return R, el + V((0, 0, l1 - 0.006)) - R @ (ps.rp('RightArm') - rh)
+
+    R1, h1 = pose(17)
+    hipj = lambda R, h, s: h + R @ (ps.rp(s + 'UpLeg') - rh)
+    foot = {}
+    for side, z in (('Right', MAT_Z + 0.048), ('Left', MAT_Z + 0.142)):  # chân thẳng, bàn chân chồng nhau
+        a = hipj(R1, h1, side)
+        foot[side] = V((a.x + math.sqrt(0.893 ** 2 - (a.z - z) ** 2), a.y - 0.01, z))
+
+    def frame(f, t):
+        R, h = pose(29 - 12 * t)
+        ps.torso(f, h, 0, head=0, R=R.to_4x4())
+        for side, sx in SIDES:
+            ps.leg(side, sx, f, foot[side], (0, -1, 0), R=R1)
+        d = V((0.05, -1, 0)).normalized()
+        g = ps.grip_at('Right', el + d * ps.lens('Right')[1], V((0, 0, 1)), d)
+        ps.grip('Right', -1, f, g, (0, 0, 1), (-0.1, 0.6, -0.6))
+        ps.grip('Left', 1, f, h + R @ V((0.195, -0.045, -0.02)), R @ V((0, -1, 0)), R @ V((0.5, 0.8, 0)))
+    return [(0.5, 0, 0), (1.1, 0, 1), (2.0, 1, 1), (1.2, 1, 0)], frame
+
+
+def dead_bug(ps):
+    """Nằm ngửa; duỗi tay phải + chân trái, về, rồi đổi bên (t = -1)."""
+    floor_mat(0.72, 1.95, 0, 0.0)
+    ps.fingers(10, 10)
+
+    def frame(f, t):
+        hips = V((0, 0, MAT_Z + 0.113))
+        ps.torso(f, hips, -90, spine=-3, head=6)
+        for side, sx in SIDES:
+            k = max(0, t * sx)  # chân trái khi t > 0, chân phải khi t < 0
+            hip = ps.follow(f'{side}UpLeg').translation
+            a, b = rad(2 + 76 * k), rad(90 - 3 * k)
+            knee = V((0, -math.sin(a), math.cos(a))) * 0.443
+            ank = hip + knee + V((0, -math.sin(b), math.cos(b))) * 0.448 + V((sx * 0.01, 0, 0))
+            ps.leg(side, sx, f, ank, knee - (ank - hip) / 2 + V((0, 0, 0.02)), 0, -88)
+            m = max(0, -t * sx)  # tay đối diện
+            a, b = rad(-4 + 78 * m), rad(6 + 80 * m)
+            ps.arm(side, sx, f, (sx * 0.05, math.sin(a), math.cos(a)), (0, math.sin(b), math.cos(b)), (0, math.cos(b), -math.sin(b)), scap=(0, -0.02 * (1 - m), 0.045 * m), roll=1)
+    return [(0.4, 0, 0), (1.4, 0, 1), (0.4, 1, 1), (1.2, 1, 0), (0.3, 0, 0), (1.4, 0, -1), (0.4, -1, -1), (1.2, -1, 0)], frame
+
+
+def single_leg_glute_bridge(ps):
+    """Nằm ngửa, chân trái đạp sàn nâng hông, chân phải duỗi thẳng song song đùi trái."""
+    floor_mat(0.80, 1.75, 0, 0.08)
+    ps.fingers(6, 8)
+    piv = V((0, 0.51, MAT_Z))
+
+    def frame(f, t):
+        p = 28 * t
+        R = Matrix.Rotation(rad(-90 - p), 3, 'X')
+        ps.torso(f, piv - R @ V((0, 0.103, 0.51)), -90 - p, head=p + 2)
+        ps.leg('Left', 1, f, (0.12, -0.34, 0.074 + MAT_Z), (0.05, -0.2, 1), 5)
+        d = (ps.cur[P + 'LeftLeg'].translation - ps.cur[P + 'LeftUpLeg'].translation)
+        d = V((0, d.y, d.z)).normalized()
+        ps.leg('Right', -1, f, ps.follow('RightUpLeg').translation + d * 0.885, (0, 0, 1), 0, math.degrees(math.atan2(d.y, -d.z)))
+        floor_arms(ps, f, -0.10)
+    return [(0.4, 0, 0), (1.1, 0, 1), (1.2, 1, 1), (1.5, 1, 0)], frame
+
+
+def nordic(ps):
+    """Quỳ, cổ chân bị giữ dưới con lăn; cả người thẳng từ gối tới đầu ngả ra trước."""
+    top, ay = 0.07, 0.455
+    az = top + 0.085
+    join('machine', [box((0.56, 0.80, top), (0, 0.18, top / 2), 'pad'), tube((-0.30, ay - 0.03, az + 0.095), (0.30, ay - 0.03, az + 0.095), 0.050, 'pad', 24),
+                     tube((-0.36, ay - 0.03, az + 0.095), (0.36, ay - 0.03, az + 0.095), 0.014, 'chrome')]
+         + [box((0.05, 0.06, az + 0.14), (s * 0.35, ay - 0.03, (az + 0.14) / 2)) for s in (-1, 1)]
+         + [box((0.06, 0.50, 0.04), (s * 0.35, ay - 0.03, 0.02)) for s in (-1, 1)] + [box((0.70, 0.06, 0.04), (0, ay + 0.19, 0.02))])
+    ps.fingers(12, 12)
+
+    def frame(f, t):
+        p = 3 + 60 * t
+        R = Matrix.Rotation(rad(p), 3, 'X')
+        ps.torso(f, V((0, 0, top + 0.062)) + R @ V((0, 0.012, 0.478)), p, head=-10 * t)
+        for side, sx in SIDES:
+            ps.leg(side, sx, f, (sx * 0.125, ay, az), (0, -1, -0.8), foot_pitch=150)
+            ps.arm(side, sx, f, R @ V((sx * 0.22, -0.25 - 0.25 * t, -1)), R @ V((-sx * 0.10, -0.62 - 0.2 * t, 0.70)), R @ V((-sx, 0, 0.1)))
+    return [(0.4, 0, 0), (2.3, 0, 1), (0.3, 1, 1), (1.4, 1, 0)], frame
+
+
+def adductor_squeeze(ps):
+    """Nằm ngửa, gối gập, kẹp bóng giữa hai gối."""
+    floor_mat(0.80, 1.75, 0, 0.08)
+    ps.fingers(6, 8)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.115)
+    ball = bpy.context.active_object
+    bpy.ops.object.shade_smooth()
+    ball.data.materials.append(mat('gold'))
+    ball = join('ball', [ball])
+
+    def frame(f, t):
+        ps.torso(f, V((0, 0, MAT_Z + 0.113)), -90, head=4)
+        for side, sx in SIDES:
+            ps.leg(side, sx, f, (sx * 0.15, -0.44, 0.074 + MAT_Z), (sx * (0.115 - 0.032 * t), -0.05, 1), 4)
+        k = [ps.cur[P + s + 'Leg'].translation for s, _ in SIDES]
+        c = (k[0] + k[1]) / 2 + V((0, 0.01, -0.02))
+        w = (abs(k[0].x - k[1].x) / 2 - 0.052) / 0.115
+        put(ball, Matrix.Translation(c) @ Matrix.Diagonal((w, 1 + (1 - w) * 0.35, 1 + (1 - w) * 0.35, 1)), f, scale=True)
+        floor_arms(ps, f, -0.10)
+    return [(0.5, 0, 0), (0.8, 0, 1), (1.8, 1, 1), (0.8, 1, 0)], frame
+
+
 EXERCISES = {f.__name__: f for f in (chest_press_machine, cable_fly, reverse_pec_deck, pull_up, cable_row, smith_row,
                                      face_pull, smith_bench, triceps_pushdown, leg_press,
                                      calf_raise, bench_press, smith_incline_bench, incline_db_press, db_shoulder_press, copenhagen,
@@ -1398,7 +1523,8 @@ EXERCISES = {f.__name__: f for f in (chest_press_machine, cable_fly, reverse_pec
                                      triceps_overhead, db_triceps_overhead,
                                      lat_pulldown, ohp, chest_supported_row, rear_delt_fly, push_up, arnold_press,
                                      db_bench, dip, barbell_row, skull_crusher, incline_db_curl,
-                                     one_arm_db_row, straight_arm_pulldown, preacher_curl, cable_lateral_raise, close_grip_bench)}
+                                     one_arm_db_row, straight_arm_pulldown, preacher_curl, cable_lateral_raise, close_grip_bench,
+                                     side_plank, dead_bug, single_leg_glute_bridge, nordic, adductor_squeeze)}
 
 
 # ---------------------------------------------------------------- xuất + ảnh thử
